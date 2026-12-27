@@ -205,11 +205,17 @@
   visibility: hidden;
 }
 .slide p {
-  display: flex;
-  justify-content: space-between;
-  padding: 0 14px;
-  font-size: 16px;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: baseline;
+  gap: 8px;
+  padding: 0 15px;
+  font-size: clamp(13.5px, 1.15vw, 16px);
   font-weight: 800;
+  white-space: nowrap;
+}
+.slide p span:last-child {
+  text-align: right;
 }
 .slide input {
   appearance: none;
@@ -225,7 +231,11 @@
 .slide input::-webkit-slider-runnable-track {
   height: 6px;
   border-radius: 3px;
-  background: linear-gradient(to right, var(--accent) calc(15px + var(--done, 0) * (100% - 30px)), var(--on) 0);
+  background: linear-gradient(
+    to right,
+    var(--accent) calc(15px + var(--done, 0) * (100% - 30px)),
+    var(--on) 0
+  );
 }
 .slide input::-moz-range-track {
   height: 6px;
@@ -446,7 +456,7 @@
     margin: -22px 0 0 -22px;
   }
   .slide p {
-    font-size: 15px;
+    font-size: clamp(12.5px, 3.6vw, 15px);
     padding: 0 4px;
   }
   .tools {

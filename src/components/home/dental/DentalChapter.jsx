@@ -105,12 +105,29 @@ export default function DentalChapter() {
         slider.current?.style.setProperty("--done", slider.current.value / 100);
       },
       onTrack(from, to) {
-        // On a phone the tooth fills the width, so the track stops at the edges of its column. The answer
-        // tells the stage where the handle really goes, so the cut can stay above it.
-        const left = Math.max(from, 0), right = Math.min(to, track.current?.clientWidth ?? to);
+        // Keep the slider centered on the tooth's projected width, wide enough for its labels, and
+        // inset by half the 30px handle so it never overflows the column on narrow screens.
+        const width = track.current?.clientWidth;
+        if (!width) return [from, to];
+        const pad = 15;
+        const maxSpan = Math.max(0, width - pad * 2);
+        const mid = (from + to) / 2;
+        const spanWidth = Math.min(maxSpan, Math.max(to - from, Math.min(maxSpan, 260)));
+        let left = mid - spanWidth / 2;
+        let right = mid + spanWidth / 2;
+        if (left < pad) {
+          right += pad - left;
+          left = pad;
+        }
+        if (right > width - pad) {
+          left -= right - (width - pad);
+          right = width - pad;
+        }
+        left = Math.max(pad, left);
+        right = Math.min(width - pad, right);
         span.current = [left, right];
-        track.current?.style.setProperty("--from", `${left}px`);
-        track.current?.style.setProperty("--span", `${right - left}px`);
+        track.current.style.setProperty("--from", `${left}px`);
+        track.current.style.setProperty("--span", `${right - left}px`);
         return [left, right];
       },
       onMargin(api) {
@@ -120,14 +137,19 @@ export default function DentalChapter() {
     },
   });
 
+  const applyScan = (v) => {
+    slider.current?.style.setProperty("--done", String(v));
+    stage.current?.setScan(v);
+  };
+
   const drag = (event) => {
     if (event.type === "pointerdown") event.currentTarget.setPointerCapture(event.pointerId);
     else if (!event.currentTarget.hasPointerCapture(event.pointerId)) return;
     const [left, right] = span.current;
     const x = event.clientX - event.currentTarget.getBoundingClientRect().left;
-    const v = Math.min(1, Math.max(0, (x - left) / (right - left)));
+    const v = right > left ? Math.min(1, Math.max(0, (x - left) / (right - left))) : 0;
     slider.current.value = String(v * 100);
-    stage.current?.setScan(v);
+    applyScan(v);
   };
 
   // The handle moves in tenths of a percent so it can follow the tooth, which is far too fine for the arrow keys
@@ -137,7 +159,7 @@ export default function DentalChapter() {
     event.preventDefault();
     const v = Math.min(100, Math.max(0, Math.round((Number(event.currentTarget.value) + by) / 5) * 5));
     event.currentTarget.value = String(v);
-    stage.current?.setScan(v / 100);
+    applyScan(v / 100);
   };
 
   const first = jobs.find((j) => j.id === "3sixty");
@@ -172,7 +194,7 @@ export default function DentalChapter() {
                 step="0.1"
                 defaultValue="0"
                 aria-label="Move the scan through the tooth, from raw points to finished ceramic"
-                onChange={(e) => stage.current?.setScan(Number(e.target.value) / 100)}
+                onChange={(e) => applyScan(Number(e.target.value) / 100)}
                 onKeyDown={press}
               />
               <p aria-hidden="true">

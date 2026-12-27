@@ -541,16 +541,26 @@ export function createStage({ holder, scenes, reduced, again, hero, onTrack, onM
     return noise;
   }
 
-  // The page's slider lines up with the travel of the opening scan plane: raw at one end, finished at the other.
+  // The page's slider lines up with the tooth's projected width, centered under the resting model.
   function track() {
     const s = scenes[0];
     if (!onTrack || !s.cfg.hero || !models[s.cfg.shape]) return;
     measure();
     const p = pose(0);
+    const model = models[s.cfg.shape];
+    p.q.setFromEuler(e.set(...s.cfg.rot));
+    settlePose(p, model);
     const x = (w) => ((p.pos.x + (w - p.n.x * p.pos.x - p.n.y * p.pos.y) / p.n.x) / view.W + 0.5) * view.w - s.cx + s.w / 2;
     const from = x(p.c0), tall = x(p.c0 + p.ext) - from;
-    const [left, right] = onTrack(from, from + s.scan(1)[0] * tall) || [];
-    if (right > left) s.rail = [(left - from) / tall, (right - left) / tall];
+    let minX = Infinity, maxX = -Infinity;
+    for (const h of model.hull) {
+      v3.copy(h).applyMatrix4(p.m).project(camera);
+      const sx = ((v3.x + 1) / 2) * view.w - s.cx + s.w / 2;
+      minX = Math.min(minX, sx);
+      maxX = Math.max(maxX, sx);
+    }
+    const [left, right] = onTrack(minX, maxX) || [];
+    if (right > left && tall) s.rail = [(left - from) / tall, (right - left) / tall];
   }
 
   // Where the page has no room for the whole track, the plane goes where the handle is, and makes up
