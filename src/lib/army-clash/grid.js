@@ -7,9 +7,11 @@ const CELL = 4;
 
 export const cellKey = (x, z) => (((x / CELL + 128) | 0) * 512) + ((z / CELL + 128) | 0);
 
-export function buildGrid(world) {
+// Pass the previous tick's map back in: its buckets are emptied and refilled, so
+// a running battle stops allocating.
+export function buildGrid(world, map = new Map()) {
   const { n, posX, posZ, alive } = world;
-  const map = new Map();
+  for (const bucket of map.values()) bucket.length = 0;
   for (let i = 0; i < n; i++) {
     if (!alive[i]) continue;
     const k = cellKey(posX[i], posZ[i]);

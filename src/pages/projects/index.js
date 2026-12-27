@@ -6,7 +6,6 @@ export default function ProjectsPage() {
     <>
       <Head>
         <title>Projects — Omar AbdelHalim</title>
-        <meta name="viewport" content="width=device-width, initial-scale=1" />
         <meta
           name="description"
           content="Interactive projects and experiments built by Omar AbdelHalim — starting with Army Clash, a real-time Three.js battle simulation."

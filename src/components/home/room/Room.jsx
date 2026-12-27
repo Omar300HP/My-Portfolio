@@ -4,12 +4,13 @@ import * as THREE from "three";
 import { createBeamMaterial, createGlassMaterial, createHaloMaterial, createShared, createSkyMaterial, createToothMaterials, createToyMaterial } from "./materials";
 import { createBlotTexture, createBlueprintTexture, createScanTexture, createPhoneTexture } from "./textures";
 import { ARM, BENCH, BLOTS, BOARD, LAB, LAYERS, LECTERN, MACHINE, MAP, PHONE, PINS, POSTBOX, PRINTER, SUN, TOOTH, WINDOW } from "./world";
-import { startRoom } from "./load";
+import { startRoom, wantsLite } from "./load";
 import { unpack } from "./pack";
 import { drained, warmMeshes, warmPrograms } from "./warm";
 import { createArmy } from "./army";
 import { roundedRect } from "./kit";
 import { OVERVIEW, STATIONS, stationById } from "./stations";
+import { createPacer, getLevel, onLevel, pixelRatio } from "@/lib/quality";
 
 const FOV = 20;
 const TAN = Math.tan((FOV * Math.PI) / 360);
@@ -57,29 +58,59 @@ const dropAll = (v) => {
   else if (Array.isArray(v) || Object.getPrototypeOf(v) === Object.prototype) Object.values(v).forEach(dropAll);
 };
 
-/** Built once and kept, so leaving the room and coming back does not rebuild it. */
+/**
+ * Built once and kept, so leaving the room and coming back does not rebuild it. Only a machine that has turned
+ * out too slow in the meantime gets a second, lighter one when it comes back.
+ */
 let kept = null;
+let keptLite = false;
 const loadWorld = () => {
-  kept ||= startRoom().world.then(unpack);
+  const again = kept !== null && !keptLite && wantsLite();
+  if (!kept || again) {
+    keptLite = wantsLite();
+    kept = startRoom(again).world.then(unpack);
+  }
   return kept;
 };
 
-function Scene({ shown, errand, onReady, onFail, open, night, hover, job, reduced, font, frames, labelRef, onOpen, onHover, control, onStickers }) {
-  const { gl, scene, camera, size, invalidate, setDpr } = useThree();
+// In the lite room the parts that cast no shadow worth seeing come last, and the shadow pass stops before them
+const trim = (gl, object, camera, shadowCamera, geometry) => geometry.setDrawRange(0, geometry.userData.cast ?? Infinity);
+const whole = (gl, object, camera, shadowCamera, geometry) => geometry.setDrawRange(0, Infinity);
+
+/** Half the size and without the smaller copies, which are what makes sending a new picture slow. */
+function lighten({ texture }) {
+  const { image } = texture;
+  image.width /= 2;
+  image.height /= 2;
+  image.getContext("2d").scale(0.5, 0.5);
+  texture.generateMipmaps = false;
+  texture.minFilter = THREE.LinearFilter;
+}
+
+// Seconds between redraws of the main shadow, and of the lab screen, at each quality level.
+// Level 0 redraws the shadow every second frame instead; level 3 only when something has moved, and never the screen.
+const SHADOW_EVERY = [0, 0.078, 0.158, Infinity];
+const SCREEN_EVERY = [0.09, 0.19, 0.19, Infinity];
+
+function Scene({ active, shown, onReady, onFail, open, night, hover, job, reduced, font, frames, labelRef, onOpen, onHover, control }) {
+  const { gl, scene, camera, size, invalidate } = useThree();
+  // Lights and shader variants are compiled in, so they are settled once, when the room is made
+  const [lite] = useState(wantsLite);
   const r = useRef({}).current;
   const set = (name) => (node) => { r[name] = node; };
 
   const [world, setWorld] = useState(null);
   const kit = useMemo(() => {
     const shared = createShared();
-    const mats = { room: createToyMaterial(shared), print: createToyMaterial(shared, { clip: true }) };
-    STATIONS.forEach((s) => { mats[s.id] = createToyMaterial(shared); });
+    const mats = { room: createToyMaterial(shared, { lite }), print: createToyMaterial(shared, { clip: true, lite }) };
+    STATIONS.forEach((s) => { mats[s.id] = createToyMaterial(shared, { lite }); });
     // Instanced figures need their own program, but light up with the rest of the station
-    mats.army = createToyMaterial(shared);
+    mats.army = createToyMaterial(shared, { lite });
     mats.army.userData.own.uHi = mats.projects.userData.own.uHi;
     const scanPoints = [];
     const scanner = createScanTexture(scanPoints);
     const phone = createPhoneTexture(font);
+    if (lite) [scanner, phone].forEach(lighten);
     const phoneGeo = new THREE.ShapeGeometry(roundedRect(PHONE.w, PHONE.h, 0.24), 10);
     const pu = phoneGeo.attributes.uv;
     for (let i = 0; i < pu.count; i++) pu.setXY(i, pu.getX(i) / PHONE.w + 0.5, pu.getY(i) / PHONE.h + 0.5);
@@ -120,7 +151,7 @@ function Scene({ shown, errand, onReady, onFail, open, night, hover, job, reduce
       underMat: new THREE.MeshBasicMaterial({ map: createBlotTexture(0.42), transparent: true, opacity: 0.62, depthWrite: false, toneMapped: false }),
       box: new THREE.BoxGeometry(1, 1, 1),
     };
-  }, [font]);
+  }, [font, lite]);
 
   // The parts that need the geometry from the worker
   const parts = useMemo(() => {
@@ -162,7 +193,8 @@ function Scene({ shown, errand, onReady, onFail, open, night, hover, job, reduce
       kit.scanner.draw(live.time);
       kit.phone.draw(live.time, live.night);
       frame(OVERVIEW.az, OVERVIEW.el, OVERVIEW.at[0], OVERVIEW.at[1], OVERVIEW.at[2], 60);
-      await warmMeshes({ gl, scene, camera, lights: [r.key, r.sun, r.arc], stopped });
+      r.halos.visible = true; // sent along with the rest, even if it is day
+      await warmMeshes({ gl, scene, camera, lights: [r.key, r.sun, r.arc].filter((l) => l.castShadow), stopped });
       if (dead) return;
       release();
       await drained(gl, stopped);
@@ -182,7 +214,8 @@ function Scene({ shown, errand, onReady, onFail, open, night, hover, job, reduce
 
   // Working state for the frame loop: no allocations once running
   const live = useMemo(() => ({
-    time: reduced ? STILL_TIME : 6.4, night: night ? 1 : 0, ready: false, drawn: -1, phoneDrawn: -1, frames: 0, sum: 0, settled: false,
+    time: reduced ? STILL_TIME : 6.4, night: night ? 1 : 0, ready: false, drawn: -1, phoneDrawn: -1, keyDrawn: -1, frames: 0, dt: 1 / 60,
+    busy: false, held: false, last: false,
     cur: { x: 0, y: 0, z: 0, az: 0, el: 0, d: 40, cx: 0, cy: 0 },
     from: {}, to: {}, k: 1, dur: 1.35, lift: 0,
     az: 0, el: 0, px: 0, py: 0,
@@ -190,7 +223,6 @@ function Scene({ shown, errand, onReady, onFail, open, night, hover, job, reduce
     hop: Object.fromEntries(STATIONS.map((s) => [s.id, 0])),
     pin: PINS.map(() => 0),
     tip: new THREE.Vector3(), v: new THREE.Vector3(), c: new THREE.Color(),
-    shots: 0, snap: false, album: {},
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }), []);
 
@@ -234,8 +266,40 @@ function Scene({ shown, errand, onReady, onFail, open, night, hover, job, reduce
     invalidate();
   }, [open, size.width, size.height, reduced, frames, live, control, invalidate]);
 
-  useEffect(() => { control.current.invalidate = invalidate; }, [control, invalidate]);
-  useEffect(() => { invalidate(); }, [night, hover, job, shown, invalidate]);
+  // With reduced motion nothing runs by itself, so whatever changes asks for a frame. Otherwise the ticker sees it.
+  useEffect(() => { control.current.invalidate = reduced ? invalidate : undefined; }, [control, invalidate, reduced]);
+  useEffect(() => { if (reduced) invalidate(); }, [night, hover, job, shown, reduced, invalidate]);
+
+  const want = useRef({}).current;
+  Object.assign(want, { open, night, hover, job });
+  useEffect(() => {
+    if (!active || !shown || reduced) return undefined;
+    const far = (a, b, by) => Math.abs(a - b) > by;
+    // Something the visitor did is still on its way: a flight, a drag, the pointer, the lamps, a station or a pin
+    const isBusy = () => {
+      const c = control.current;
+      const parallax = want.open ? 0.35 : 1;
+      return live.k < 1 || live.night !== (want.night ? 1 : 0)
+        || far(c.dragAz, live.az, 0.001) || far(c.dragEl, live.el, 0.001)
+        || far(c.x * parallax, live.px, 0.01) || far(c.y * parallax, live.py, 0.01)
+        || far(want.open === "full-stack" || want.hover === "full-stack" ? 1 : 0, live.apart, 0.005)
+        || STATIONS.some((s) => far(want.hover === s.id && want.open !== s.id ? 1 : 0, live.hop[s.id], 0.004))
+        || PINS.some((pin, i) => far(want.job === pin.job ? 1 : 0, live.pin[i], 0.01));
+    };
+    const pacer = createPacer();
+    let raf = 0;
+    const tick = (now) => {
+      live.busy = isBusy();
+      if (pacer.due(now, live.busy)) {
+        live.last = !live.busy && getLevel() === 3;
+        invalidate();
+      } else live.held = true;
+      // After invalidate, so that r3f draws before the next tick. The other way round every second draw is lost.
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [active, shown, reduced, control, live, want, invalidate]);
 
   const frame = (az, el, x, y, z, d) => {
     camera.position.set(x + Math.sin(az) * Math.cos(el) * d, y + Math.sin(el) * d, z + Math.cos(az) * Math.cos(el) * d);
@@ -252,11 +316,15 @@ function Scene({ shown, errand, onReady, onFail, open, night, hover, job, reduce
     r.fill.color.lerpColors(daySky, nightSky, n);
     r.fill.groundColor.lerpColors(dayGround, nightGround, n);
     r.arc.intensity = 60 + (150 - 60) * n;
-    r.bench.intensity = 15 * n;
-    r.desk.intensity = 7 * n;
-    r.ringLight.intensity = 2 + 9 * n;
-    r.string.intensity = 34 * n;
-    r.string2.intensity = 20 * n;
+    // The lite room has only two of the lamps, a little brighter to make up for the others
+    r.bench.intensity = (lite ? 19 : 15) * n;
+    r.string.intensity = (lite ? 46 : 34) * n;
+    if (!lite) {
+      r.desk.intensity = 7 * n;
+      r.ringLight.intensity = 2 + 9 * n;
+      r.string2.intensity = 20 * n;
+    }
+    if (r.halos) r.halos.visible = n > 0; // black by day, and black still costs every pixel it covers
     scene.environmentIntensity = 0.4 + (0.12 - 0.4) * n;
     kit.underMat.color.set("#a03c00").lerp(live.c.set("#060b33"), n);
     kit.blots.material.opacity = 0.42 + 0.1 * n;
@@ -287,7 +355,7 @@ function Scene({ shown, errand, onReady, onFail, open, night, hover, job, reduce
     const holdsBall = a > 0.65 && a < 3.0;
     const holdsSheet = a > 5.9 && a < 8.0;
     const grip = holdsBall ? 0.17 : holdsSheet ? 0.05 : 0.2;
-    live.grip = live.grip === undefined ? grip : live.grip + (grip - live.grip) * 0.25;
+    live.grip = live.grip === undefined ? grip : live.grip + (grip - live.grip) * (1 - Math.pow(0.75, live.dt * 60));
     r.f1.position.x = -live.grip;
     r.f2.position.x = live.grip;
     // Scanner bar sweeps while the arm waits, and goes home later
@@ -325,7 +393,7 @@ function Scene({ shown, errand, onReady, onFail, open, night, hover, job, reduce
     kit.tooth.scan.uScan.value = scan;
     const ringY = TOOTH.y + (scan + TOOTH.foot) * TOOTH.scale;
     r.ring.position.y = ringY;
-    r.ringLight.position.y = ringY;
+    if (r.ringLight) r.ringLight.position.y = ringY;
     // It swings across the broad side, so both roots always show
     r.turntable.rotation.y = 0.58 + 0.55 * Math.sin(t * 0.28);
 
@@ -353,65 +421,14 @@ function Scene({ shown, errand, onReady, onFail, open, night, hover, job, reduce
     r.envelope.visible = going < 0.99;
   };
 
-  // Cut-outs for the closing sections, one per frame so none of them is felt
-  const takeSticker = () => {
-    const [id, at, az, el, half, station, without] = SHOTS[live.shots++];
-    const h = gl.domElement.height;
-    const side = Math.min(gl.domElement.width, h, 900);
-    const cam = new THREE.PerspectiveCamera(FOV, 1, 1, 200);
-    const ratio = gl.getPixelRatio();
-    r.shell.visible = false;
-    r.under.visible = false;
-    applyNight(0);
-    gl.setViewport(0, 0, side / ratio, side / ratio);
-    STATIONS.forEach((s) => { r[s.id].visible = s.id === station; });
-    if (without) r[without].visible = false;
-    const d = half / TAN;
-    cam.position.set(at[0] + Math.sin(az) * Math.cos(el) * d, at[1] + Math.sin(el) * d, at[2] + Math.cos(az) * Math.cos(el) * d);
-    cam.lookAt(at[0], at[1], at[2]);
-    cam.updateProjectionMatrix();
-    [r.key, r.sun, r.arc].forEach((l) => { l.shadow.needsUpdate = true; });
-    gl.render(scene, cam);
-    const canvas = document.createElement("canvas");
-    canvas.width = canvas.height = Math.min(side, 760);
-    canvas.getContext("2d").drawImage(gl.domElement, 0, h - side, side, side, 0, 0, canvas.width, canvas.height);
-    canvas.toBlob((blob) => {
-      live.album[id] = URL.createObjectURL(blob);
-      if (Object.keys(live.album).length === SHOTS.length) onStickers?.(live.album);
-    }, "image/webp", 0.9);
-    if (without) r[without].visible = true;
-    STATIONS.forEach((s) => { r[s.id].visible = true; });
-    r.shell.visible = true;
-    r.under.visible = true;
-    gl.setViewport(0, 0, size.width, size.height);
-    applyNight(live.night);
-    // The shadows were redrawn for one object only, so put the room's back
-    [r.key, r.sun, r.arc].forEach((l) => { l.shadow.needsUpdate = true; });
-  };
-
-  // Wait until the page has gone quiet, unless someone is already looking at where they go
-  const wanted = shown && Boolean(onStickers);
-  useEffect(() => {
-    if (!wanted) return undefined;
-    let dead = false;
-    let timer = 0;
-    const idle = window.requestIdleCallback || ((fn) => setTimeout(fn, 60));
-    const next = () => idle(() => {
-      if (dead || live.shots >= SHOTS.length) return;
-      live.snap = true;
-      invalidate();
-      timer = setTimeout(next, errand ? 50 : 400);
-    });
-    timer = setTimeout(next, errand ? 0 : 2500);
-    return () => {
-      dead = true;
-      clearTimeout(timer);
-    };
-  }, [wanted, errand, live, invalidate]);
-
   useFrame((state, delta) => {
-    const dt = Math.min(delta, 0.05);
     if (!live.ready || !shown) return;
+    // After a rest, the time since the last draw says nothing about how far to move
+    const passed = live.held && delta > 0.1 ? 1 / 60 : delta;
+    const dt = Math.min(passed, 0.08);
+    live.held = false;
+    live.dt = dt;
+    const level = getLevel();
     if (!reduced) live.time += dt;
     const t = live.time;
     kit.shared.uTime.value = t;
@@ -422,12 +439,16 @@ function Scene({ shown, errand, onReady, onFail, open, night, hover, job, reduce
     applyNight(live.night);
 
     // Window and lamp shadows fall on things that hardly move, so they are redrawn only when something does.
-    // The main light follows the robot arm at half rate.
-    const moving = live.frames < 6 || live.frames % 40 === 0 || live.stirred > 0;
+    // The main light follows the robot arm at half rate, or slower on slower machines. The last frame before
+    // a rest stays on screen, so there everything has to match.
+    const moving = live.frames < 6 || live.frames % 40 === 0 || live.stirred > 0 || live.last;
     live.stirred = 0;
+    live.last = false;
+    const follows = level === 0 ? live.frames % 2 === 0 : t - live.keyDrawn >= SHADOW_EVERY[level];
     r.sun.shadow.needsUpdate = moving;
-    r.arc.shadow.needsUpdate = moving;
-    r.key.shadow.needsUpdate = moving || live.frames % 2 === 0;
+    if (r.arc.castShadow) r.arc.shadow.needsUpdate = moving;
+    r.key.shadow.needsUpdate = moving || follows;
+    if (moving || follows) live.keyDrawn = t;
 
     // Highlight and hop
     STATIONS.forEach((s) => {
@@ -448,12 +469,14 @@ function Scene({ shown, errand, onReady, onFail, open, night, hover, job, reduce
     kit.tooth.scan.uHi.value = live.hop.lab;
     animate(t);
 
-    // Screens redraw a few times a second, not every frame
-    if (t - live.drawn > 0.09 || live.drawn < 0) {
+    // Screens redraw a few times a second, not every frame. Sending a new picture to the graphics card takes longer
+    // than drawing the lite room, so slower machines leave them be while the visitor is busy.
+    const waits = level >= 2 && live.busy;
+    if (live.drawn < 0 || (t - live.drawn > SCREEN_EVERY[level] && !waits)) {
       kit.scanner.draw(t);
       live.drawn = t;
     }
-    if (live.phoneDrawn < 0 || t - live.phoneDrawn > 1 || Math.abs(live.phoneNight - live.night) > 0.04 || (live.phoneNight !== live.night && live.night === goal)) {
+    if (live.phoneDrawn < 0 || (t - live.phoneDrawn > 1 && !waits) || Math.abs(live.phoneNight - live.night) > (level >= 2 ? 0.35 : 0.04) || (live.phoneNight !== live.night && live.night === goal)) {
       kit.phone.draw(t, live.night);
       live.phoneDrawn = t;
       live.phoneNight = live.night;
@@ -462,7 +485,7 @@ function Scene({ shown, errand, onReady, onFail, open, night, hover, job, reduce
     // Camera
     const { cur, from, to } = live;
     if (live.k < 1) {
-      live.k = Math.min(live.k + Math.min(delta, 0.1) / live.dur, 1);
+      live.k = Math.min(live.k + Math.min(passed, 0.1) / live.dur, 1);
       const e = live.lift || live.dur < 1 ? ease(live.k) : 1 - Math.pow(1 - live.k, 4);
       for (const key in to) cur[key] = from[key] + (to[key] - from[key]) * e;
       if (live.lift) cur.d += Math.sin(live.k * Math.PI) * Math.min(from.d, to.d) * 0.16;
@@ -492,19 +515,7 @@ function Scene({ shown, errand, onReady, onFail, open, night, hover, job, reduce
       label.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) translate(-50%, -100%)`;
     }
 
-    // Drop resolution once if the machine is struggling
     live.frames++;
-    if (!reduced && !live.settled && live.frames > 40) {
-      live.sum += delta;
-      if (live.frames === 130) {
-        live.settled = true;
-        if (live.sum / 90 > 1 / 34) setDpr(Math.max(1, gl.getPixelRatio() * 0.72));
-      }
-    }
-    if (live.snap) {
-      live.snap = false;
-      takeSticker();
-    }
     if (reduced && live.frames < 8) invalidate();
   });
 
@@ -514,46 +525,51 @@ function Scene({ shown, errand, onReady, onFail, open, night, hover, job, reduce
     onClick: (e) => { e.stopPropagation(); if (e.delta < 8) onOpen(id); },
   });
   const M = kit.mats;
-  const solid = { castShadow: true, receiveShadow: true };
+  const solid = { castShadow: true, receiveShadow: true, onBeforeShadow: trim, onAfterShadow: whole };
 
   return (
     <>
       <hemisphereLight ref={set("fill")} />
       <directionalLight
         ref={set("key")} position={[4.5, 14, 11]} castShadow
-        shadow-mapSize={[2048, 2048]} shadow-bias={-0.0004} shadow-normalBias={0.035} shadow-radius={3.5}
+        shadow-mapSize={lite ? [1024, 1024] : [2048, 2048]} shadow-bias={-0.0004} shadow-normalBias={0.035} shadow-radius={lite ? 2 : 3.5}
         shadow-camera-left={-11} shadow-camera-right={11} shadow-camera-top={11} shadow-camera-bottom={-11}
         shadow-camera-near={2} shadow-camera-far={40} shadow-autoUpdate={false}
       />
+      {/* The patch on the floor is this light coming through the hole in the wall, so it always needs its shadow */}
       <spotLight
         ref={set("sun")} castShadow angle={0.158} penumbra={0.25} decay={2}
         position={[-6 + SUN.dir[0] * 14, 3.35 + SUN.dir[1] * 14, WINDOW.z + SUN.dir[2] * 14]}
-        shadow-mapSize={[1024, 1024]} shadow-bias={-0.0003} shadow-normalBias={0.02} shadow-radius={2}
+        shadow-mapSize={lite ? [512, 512] : [1024, 1024]} shadow-bias={-0.0003} shadow-normalBias={0.02} shadow-radius={lite ? 1 : 2}
         shadow-camera-near={6} shadow-camera-far={30} shadow-autoUpdate={false}
         target-position={[-6, 3.35, WINDOW.z]}
         onUpdate={(l) => l.target.updateMatrixWorld()}
       />
       <spotLight
-        ref={set("arc")} color="#ffd9a6" angle={0.62} penumbra={0.8} decay={2} position={[0.4, 7.2, 2.6]} castShadow
+        ref={set("arc")} color="#ffd9a6" angle={0.62} penumbra={0.8} decay={2} position={[0.4, 7.2, 2.6]} castShadow={!lite}
         shadow-mapSize={[1024, 1024]} shadow-bias={-0.001} shadow-normalBias={0.03} shadow-radius={4}
         shadow-camera-near={2} shadow-camera-far={16} shadow-autoUpdate={false}
         target-position={[-1.75, 1.9, 0.3]} onUpdate={(l) => l.target.updateMatrixWorld()}
       />
       <pointLight ref={set("bench")} color="#ffb05c" position={[2.4, 2.8, 2.6]} decay={2} distance={9} />
-      <pointLight ref={set("desk")} color="#8fa6ff" position={[2.6, 3.4, -2.4]} decay={2} distance={6} />
-      <pointLight ref={set("ringLight")} color="#ff5a2e" position={[-1.65, 3, 0.35]} decay={2} distance={5} />
       <pointLight ref={set("string")} color="#ff9b45" position={[0.6, 5.3, -2.9]} decay={2} distance={10} />
-      <pointLight ref={set("string2")} color="#ff9b45" position={[-4.3, 5.2, -2.2]} decay={2} distance={9} />
+      {lite ? null : (
+        <>
+          <pointLight ref={set("desk")} color="#8fa6ff" position={[2.6, 3.4, -2.4]} decay={2} distance={6} />
+          <pointLight ref={set("ringLight")} color="#ff5a2e" position={[-1.65, 3, 0.35]} decay={2} distance={5} />
+          <pointLight ref={set("string2")} color="#ff9b45" position={[-4.3, 5.2, -2.2]} decay={2} distance={9} />
+        </>
+      )}
 
       {parts ? (
       <>
-      <mesh ref={set("under")} geometry={kit.underGeo} material={kit.underMat} position={[0.6, -2.3, 0.6]} rotation={[-Math.PI / 2, 0, 0]} scale={[17, 15, 1]} />
+      <mesh geometry={kit.underGeo} material={kit.underMat} position={[0.6, -2.3, 0.6]} rotation={[-Math.PI / 2, 0, 0]} scale={[17, 15, 1]} />
 
-      <group ref={set("shell")}>
+      <group>
         <mesh geometry={world.room} material={M.room} {...solid} />
         <primitive object={kit.blots} />
         <mesh geometry={world.beam} material={kit.beamMat} renderOrder={3} />
-        <points geometry={parts.haloGeo} material={kit.haloMat} renderOrder={4} />
+        <points ref={set("halos")} geometry={parts.haloGeo} material={kit.haloMat} renderOrder={4} />
       </group>
 
       <group ref={set("lab")}>
@@ -651,15 +667,12 @@ function Scene({ shown, errand, onReady, onFail, open, night, hover, job, reduce
       </group>
 
       <group ref={set("history")}>
-        <group ref={set("board")}>
         <mesh geometry={world.history.board} material={M.history} {...solid} />
         <group position={BOARD.p} rotation={[BOARD.tilt, 0, 0]}>
           <mesh geometry={kit.paperGeo} material={kit.paperMat} position={[0, 0.006, 0.02]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow />
           <mesh ref={set("gearA")} geometry={world.historyParts.gearA} material={M.history} position={[0.4, 0.02, 0.1]} {...solid} />
           <mesh ref={set("gearB")} geometry={world.historyParts.gearB} material={M.history} position={[0.4 + 0.66, 0.02, 0.1 - 0.39]} {...solid} />
         </group>
-        </group>
-        <group ref={set("map")}>
         <mesh geometry={world.history.map} material={M.history} {...solid} />
         <group position={MAP.p}>
           {PINS.map((pin, i) => (
@@ -667,7 +680,6 @@ function Scene({ shown, errand, onReady, onFail, open, night, hover, job, reduce
               <mesh ref={set(`pin${i}`)} geometry={world.historyParts.pins[i]} material={M.history} castShadow />
             </group>
           ))}
-        </group>
         </group>
       </group>
 
@@ -689,25 +701,30 @@ function Scene({ shown, errand, onReady, onFail, open, night, hover, job, reduce
   );
 }
 
-// id, looking at, camera angles, half size, the station to show, and the part of it to leave out
-const SHOTS = [
-  ["map", MAP.p, 0.28, 0.12, 2.35, "history", "board"],
-  ["board", [0.15, 1.3, -3.4], 0.5, 0.42, 1.75, "history", "map"],
-  ["postbox", [-2.15, 0.86, 4.4], 0.45, 0.26, 1.2, "contact"],
-];
-
 const GEAR_ANGLE = Math.atan2(0.39, 0.66);
 
-export default function Room({ active = true, reduced, phone, onLost, onRestored, onReady, ...rest }) {
+export default function Room({ active = true, reduced, onLost, onRestored, onReady, ...rest }) {
   const [shown, setShown] = useState(false);
   const ready = useCallback(() => {
     setShown(true);
     onReady();
   }, [onReady]);
+  // Kept here because r3f puts back whatever the dpr prop says every time this renders
+  const [dpr, setDpr] = useState(pixelRatio);
+  useEffect(() => {
+    const update = () => setDpr(pixelRatio());
+    const off = onLevel(update);
+    window.addEventListener("resize", update); // zooming the page changes it too
+    update();
+    return () => {
+      off();
+      window.removeEventListener("resize", update);
+    };
+  }, []);
   return (
     <Canvas
-      frameloop={!active || !shown ? "never" : reduced ? "demand" : "always"}
-      dpr={[1, phone ? 1.5 : 1.75]}
+      frameloop={!active || !shown ? "never" : "demand"}
+      dpr={dpr}
       shadows="percentage"
       camera={{ fov: FOV, near: 2, far: 260 }}
       gl={{ antialias: true, alpha: true, powerPreference: "high-performance" }}
@@ -726,7 +743,7 @@ export default function Room({ active = true, reduced, phone, onLost, onRestored
         }, { once: true });
       }}
     >
-      <Scene reduced={reduced} shown={shown} onReady={ready} {...rest} />
+      <Scene active={active} reduced={reduced} shown={shown} onReady={ready} {...rest} />
     </Canvas>
   );
 }

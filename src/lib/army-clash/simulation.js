@@ -37,6 +37,7 @@ export function createSimulation(config) {
   const { n } = world;
   const rand = makeRng((config.seed ?? 0) ^ 0x9e37);
   const bounds = config.fieldBounds ?? BOUNDS;
+  const cells = new Map(); // the spatial grid's buckets, reused every tick
 
   const arrows = []; // in-flight volleys: {sx,sz,tx,tz,t,dur,tgt,team,dmg}
   const centroids = [
@@ -113,7 +114,7 @@ export function createSimulation(config) {
 
   function tick() {
     const { posX, posZ, alive, fleeing, target, yaw, cd, retarget, team, type } = world;
-    const grid = buildGrid(world);
+    const grid = buildGrid(world, cells);
     simTime += DT;
 
     updateCentroids();
@@ -139,7 +140,9 @@ export function createSimulation(config) {
       retarget[i] -= DT;
 
       let t = target[i];
-      if (retarget[i] <= 0 || t < 0 || !alive[t]) {
+      // A Unit that found nobody waits for its timer too: a search across an
+      // empty field visits every ring, the dearest search there is.
+      if (retarget[i] <= 0 || (t >= 0 && !alive[t])) {
         t = nearestEnemy(grid, world, i, NEAREST_MAX_RING);
         target[i] = t;
         retarget[i] = RETARGET_BASE + rand() * RETARGET_JITTER;

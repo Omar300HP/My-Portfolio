@@ -1,20 +1,21 @@
+import { useState } from "react";
 import { education, jobs, person, skills } from "@/content/portfolio";
+import { useMedia } from "@/hooks/useMedia";
+import { PHONE } from "@/lib/quality";
 import { awayProps, contactLinks } from "../room/Panel";
 import css from "./closing.module.css";
 
-/* Renders of the room above, made in the browser. They are decoration, so alt stays empty.
-   Until they arrive an empty box holds their place; without WebGL there is nothing to wait for. */
-function Cutout({ stickers, name, className }) {
-  if (stickers === false) return null;
-  const src = stickers?.[name];
-  if (!src) return <div className={className} aria-hidden="true" />;
+/* Renders of the room above, made in advance. They are decoration, so alt stays empty. */
+function Cutout({ name, className }) {
   // eslint-disable-next-line @next/next/no-img-element
-  return <img src={src} alt="" className={className} draggable={false} />;
+  return <img src={`/assets/room/${name}.webp`} alt="" width="760" height="760" loading="lazy" decoding="async" className={className} draggable={false} />;
 }
 
-function Job({ job, onChapter }) {
+function Job({ job, phone, onChapter }) {
+  const [open, setOpen] = useState(false);
+  const more = Boolean(job.points.length || job.stack.length || job.flagship || job.links?.length);
   return (
-    <li className={css.job}>
+    <li className={css.job} data-fold={phone && more ? (open ? "open" : "shut") : undefined}>
       <h3>{job.company}</h3>
       <div>
         <p className={css.when}>{job.period}</p>
@@ -25,45 +26,55 @@ function Job({ job, onChapter }) {
       </div>
       <div>
         <p>{job.summary}</p>
-        {job.points.length ? (
-          <ul>
-            {job.points.map((p) => <li key={p}>{p}</li>)}
-          </ul>
-        ) : null}
-        {job.stack.length ? <p className={css.stack}>{job.stack.join(", ")}</p> : null}
-        {job.flagship || job.links?.length ? (
-          <p className={css.jobLinks}>
-            {job.flagship ? (
-              <a
-                href="#dental"
-                onClick={(e) => {
-                  e.preventDefault();
-                  onChapter("dental");
-                }}
-              >
-                See this work
-              </a>
-            ) : null}
-            {job.links?.map((l) => (
-              <a key={l.href} href={l.href} {...awayProps(true)}>{l.label}</a>
-            ))}
-          </p>
+        {more ? (
+          <>
+            <button type="button" className={css.toggle} aria-expanded={open} aria-controls={`job-${job.id}-more`} onClick={() => setOpen((o) => !o)}>
+              {open ? "Hide details" : "Show details"}
+            </button>
+            <div id={`job-${job.id}-more`} className={css.fold}>
+              {job.points.length ? (
+                <ul>
+                  {job.points.map((p) => <li key={p}>{p}</li>)}
+                </ul>
+              ) : null}
+              {job.stack.length ? <p className={css.stack}>{job.stack.join(", ")}</p> : null}
+              {job.flagship || job.links?.length ? (
+                <p className={css.jobLinks}>
+                  {job.flagship ? (
+                    <a
+                      href="#dental"
+                      onClick={(e) => {
+                        e.preventDefault();
+                        onChapter("dental");
+                      }}
+                    >
+                      See this work
+                    </a>
+                  ) : null}
+                  {job.links?.map((l) => (
+                    <a key={l.href} href={l.href} {...awayProps(true)}>{l.label}</a>
+                  ))}
+                </p>
+              ) : null}
+            </div>
+          </>
         ) : null}
       </div>
     </li>
   );
 }
 
-export default function Closing({ stickers, onChapter }) {
+export default function Closing({ onChapter }) {
+  const phone = useMedia(PHONE);
   return (
     <>
       <section id="history" className={css.history} aria-labelledby="history-title">
         <div className={css.historyHead}>
           <h2 id="history-title">Work history</h2>
-          <Cutout stickers={stickers} name="map" className={css.map} />
+          <Cutout name="map" className={css.map} />
         </div>
         <ol className={css.jobs}>
-          {jobs.map((j) => <Job key={j.id} job={j} onChapter={onChapter} />)}
+          {jobs.map((j) => <Job key={j.id} job={j} phone={phone} onChapter={onChapter} />)}
         </ol>
         <div className={css.skills}>
           <h2>Skills</h2>
@@ -77,7 +88,7 @@ export default function Closing({ stickers, onChapter }) {
           </dl>
         </div>
         <div className={css.education}>
-          <Cutout stickers={stickers} name="board" className={css.board} />
+          <Cutout name="board" className={css.board} />
           <div>
             <h2>Education</h2>
             <h3>{education.degree}</h3>
@@ -108,7 +119,7 @@ export default function Closing({ stickers, onChapter }) {
             ))}
           </ul>
         </div>
-        <Cutout stickers={stickers} name="postbox" className={css.postbox} />
+        <Cutout name="postbox" className={css.postbox} />
       </footer>
     </>
   );

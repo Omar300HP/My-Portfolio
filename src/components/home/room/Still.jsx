@@ -48,7 +48,7 @@ function draw(distance) {
 }
 
 // Phones see the room from much further away than wide screens do
-const PICTURES = [["wide", draw(45)], ["narrow", draw(108)]];
+const PICTURES = [["wide", draw(45)], ["narrow", draw(100)]];
 
 export default function Still({ night, hidden }) {
   return PICTURES.map(([name, { shadow, shapes }]) => (

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { person } from "@/content/portfolio";
 import Panel from "./Panel";
+import PhoneDeck from "./PhoneDeck";
 import Still from "./Still";
 import Loader from "../loading/Loader";
 import { startRoom } from "./load";
@@ -28,10 +29,14 @@ const SIDES = [[-1, "Previous", "M19 5 8 16l11 11"], [1, "Next", "m13 5 11 11-11
 // Things that have their own use for the arrow keys
 const USES_ARROWS = "input, textarea, select, [contenteditable], [role=slider], [role=toolbar], [role=menu], [role=listbox], [role=tablist]";
 
+// All there is room for on a phone
+const FIRST_SENTENCE = person.intro.slice(0, person.intro.indexOf(". ") + 1) || person.intro;
+
+const urlOf = (id) => `${window.location.pathname}${window.location.search}${id ? `#${hashOf(id)}` : ""}`;
 const readHash = () => STATIONS.find((s) => `#${hashOf(s.id)}` === window.location.hash)?.id ?? null;
 
 // Rendered on the server too: anything that depends on the browser waits for the first effect.
-export default function Hero({ night, onNight, reduced, phone, font, onChapter, pictured, onStickers }) {
+export default function Hero({ night, onNight, reduced, phone, font, onChapter }) {
   const [open, setOpen] = useState(null);
   const [hover, setHover] = useState(null);
   const [job, setJob] = useState(null);
@@ -41,7 +46,6 @@ export default function Hero({ night, onNight, reduced, phone, font, onChapter, 
   const [canvasId, setCanvasId] = useState(0);
   const [active, setActive] = useState(true);
   const [near, setNear] = useState(true);
-  const [closing, setClosing] = useState(false);
 
   const heroRef = useRef(null);
   const stageRef = useRef(null);
@@ -59,17 +63,30 @@ export default function Hero({ night, onNight, reduced, phone, font, onChapter, 
 
   const go = useCallback(
     (id) => {
-      const url = `${window.location.pathname}${window.location.search}${id ? `#${hashOf(id)}` : ""}`;
-      if (id !== readHash()) window.history.pushState({ ...window.history.state, url, as: url }, "", url);
-      focusNext.current = id ? "panel" : openNow.current;
+      const url = urlOf(id);
+      // On phones the deck shows the words: a tap in the room only turns to another card, so like a swipe it
+      // adds no step for Back and leaves focus where it is
+      if (id !== readHash()) window.history[phone ? "replaceState" : "pushState"]({ ...window.history.state, url, as: url }, "", url);
+      focusNext.current = phone ? null : id ? "panel" : openNow.current;
       openNow.current = id;
       setOpen(id);
       setHover(null);
       setJob(null);
       if (window.scrollY > 4) window.scrollTo({ top: 0, behavior: reduced ? "auto" : "smooth" });
     },
-    [reduced]
+    [reduced, phone]
   );
+
+  // A swipe is not a visit to a new place: Back still leaves the page, and neither focus nor the page moves
+  const settle = useCallback((id) => {
+    if (id === openNow.current) return;
+    openNow.current = id;
+    const url = urlOf(id);
+    window.history.replaceState({ ...window.history.state, url, as: url }, "", url);
+    setOpen(id);
+    setHover(null);
+    setJob(null);
+  }, []);
 
   const step = useCallback(
     (by) => {
@@ -83,20 +100,20 @@ export default function Hero({ night, onNight, reduced, phone, font, onChapter, 
 
   const leaveFor = useCallback(
     (chapter) => {
-      openNow.current = null;
-      setOpen(null);
-      setJob(null);
+      // On phones nothing has to fold away, so the deck keeps its place for the way back
+      if (!phone) {
+        openNow.current = null;
+        setOpen(null);
+        setJob(null);
+      }
       onChapter(chapter);
     },
-    [onChapter]
+    [onChapter, phone]
   );
 
   useEffect(() => {
-    const sync = () => {
-      openNow.current = readHash();
-      setOpen(openNow.current);
-    };
-    sync();
+    openNow.current = readHash();
+    setOpen(openNow.current);
     // The first WebGL context starts the graphics driver, which is slow, so a worker makes it if it can
     let dead = false;
     startRoom().probe.then((ok) => {
@@ -104,32 +121,44 @@ export default function Hero({ night, onNight, reduced, phone, font, onChapter, 
       if (ok || hasWebGL()) setMounted(true);
       else setWebgl(false);
     });
+    return () => { dead = true; };
+  }, []);
+
+  useEffect(() => {
+    const sync = () => {
+      const { hash } = window.location;
+      // On phones a link to a chapter leaves the station open, so the deck keeps its place
+      if (phone && hash && !hash.startsWith(`#${hashOf("")}`)) return;
+      openNow.current = readHash();
+      setOpen(openNow.current);
+    };
     window.addEventListener("popstate", sync);
     window.addEventListener("hashchange", sync);
     return () => {
-      dead = true;
       window.removeEventListener("popstate", sync);
       window.removeEventListener("hashchange", sync);
     };
-  }, []);
+  }, [phone]);
 
   useEffect(() => {
     control.current.limit = open ? 0.2 : TURN;
     if (!open) return undefined;
     const onKey = (e) => {
-      if (e.key === "Escape") go(null);
+      const hero = heroRef.current;
+      const seen = hero.getBoundingClientRect().bottom >= window.innerHeight / 2;
+      // On phones the station stays open while the chapters are read, where Escape belongs to other things
+      if (e.key === "Escape" && (seen || !phone)) go(null);
       const by = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
       if (!by || e.repeat || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
       // Only while the room is what the reader is looking at
-      const hero = heroRef.current;
-      if (hero.getBoundingClientRect().bottom < window.innerHeight / 2) return;
+      if (!seen) return;
       if (e.target !== document.body && (!hero.contains(e.target) || e.target.closest(USES_ARROWS))) return;
       e.preventDefault();
       step(by);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [open, go, step]);
+  }, [open, go, step, phone]);
 
   // Move focus with the camera: into the panel on open, back to its button on close
   useEffect(() => {
@@ -148,25 +177,12 @@ export default function Hero({ night, onNight, reduced, phone, font, onChapter, 
       update();
     });
     const nearby = new IntersectionObserver(([entry]) => setNear(entry.isIntersecting), { rootMargin: "60% 0px" });
-    const ends = new Map();
-    const ending = new IntersectionObserver(
-      (entries) => {
-        entries.forEach((entry) => ends.set(entry.target, entry.isIntersecting));
-        setClosing([...ends.values()].some(Boolean));
-      },
-      { rootMargin: "60% 0px" }
-    );
-    ["history", "contact"].forEach((id) => {
-      const section = document.getElementById(id);
-      if (section) ending.observe(section);
-    });
     inView.observe(heroRef.current);
     nearby.observe(heroRef.current);
     document.addEventListener("visibilitychange", update);
     return () => {
       inView.disconnect();
       nearby.disconnect();
-      ending.disconnect();
       document.removeEventListener("visibilitychange", update);
     };
   }, []);
@@ -229,13 +245,7 @@ export default function Hero({ night, onNight, reduced, phone, font, onChapter, 
     setCanvasId((n) => n + 1);
   }, []);
 
-  useEffect(() => {
-    if (!webgl) onStickers(false);
-  }, [webgl, onStickers]);
-
-  // Someone who lands on the closing sections still needs the room for a moment, to make their pictures
-  const errand = !near && closing && !pictured;
-  const wanted = mounted && (near || errand);
+  const wanted = mounted && near;
   const onReady = useCallback(() => setShown(true), []);
   useEffect(() => {
     if (!wanted) {
@@ -269,8 +279,7 @@ export default function Hero({ night, onNight, reduced, phone, font, onChapter, 
             <div className={still.room} data-shown={shown}>
               <Room
                 key={canvasId}
-                active={active || errand}
-                errand={errand}
+                active={active}
                 onReady={onReady}
                 reduced={reduced}
                 phone={phone}
@@ -287,7 +296,6 @@ export default function Hero({ night, onNight, reduced, phone, font, onChapter, 
                 control={control}
                 onOpen={go}
                 onHover={onHover}
-                onStickers={pictured ? undefined : onStickers}
               />
             </div>
           ) : null}
@@ -338,14 +346,16 @@ export default function Hero({ night, onNight, reduced, phone, font, onChapter, 
         ) : null}
       </header>
 
-      <div className={css.intro} aria-hidden={Boolean(open)}>
+      <div className={css.intro} aria-hidden={Boolean(open) && !(phone && !webgl)}>
         <p className={css.headline}>
           {person.headline.split(/(full-stack)/i).map((part) =>
             /^full-stack$/i.test(part) ? <span key={part}>{part}</span> : part
           )}
         </p>
-        <p className={css.about}>{person.intro}</p>
+        <p className={`${css.about} ${css.whole}`}>{person.intro}</p>
+        <p className={`${css.about} ${css.first}`}>{FIRST_SENTENCE}</p>
       </div>
+      <PhoneDeck phone={phone} reduced={reduced} open={open} onSettle={settle} onChapter={leaveFor} />
       {station ? (
         <Panel station={station} headingRef={headingRef} onClose={() => go(null)} onJob={setJob} onChapter={leaveFor} />
       ) : null}

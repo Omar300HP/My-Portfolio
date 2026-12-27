@@ -1,7 +1,7 @@
 // Everything in the room that does not move, plus the moving parts as separate geometries.
 import * as THREE from "three";
 import {
-  ALWAYS, C, F, Kit, PRINTED, archPath, gearShape, molarCage, molarGeometry, roundedRect, seeded, TOOTH_FOOT,
+  ALWAYS, C, F, Kit, PRINTED, archPath, gearShape, lite, molarCage, molarGeometry, roundedRect, seeded, setLite, slimNormals, TOOTH_FOOT,
 } from "./kit";
 import { ARMY, buildArmy } from "./army";
 import { molar as molarField } from "./molar";
@@ -287,9 +287,9 @@ function buildRoom() {
   BULBS.length = 0;
   const k = new Kit();
   const rand = seeded(11);
-  // Slab
-  k.box(12.95, 0.62, 10.95, { p: [-0.15, -0.72, -0.15], c: C.cream, b: 0.28 });
-  k.box(12.5, 0.5, 10.5, { p: [-0.15, -1.12, -0.15], c: C.cobalt, b: 0.22 });
+  // Slab. Nothing lies below the floor or behind the walls, so what they are made of has no shadow to show.
+  k.box(12.95, 0.62, 10.95, { p: [-0.15, -0.72, -0.15], c: C.cream, b: 0.28, cast: false });
+  k.box(12.5, 0.5, 10.5, { p: [-0.15, -1.12, -0.15], c: C.cobalt, b: 0.22, cast: false });
   // Boards
   const tones = ["#d08444", "#c67937", "#d98f50", "#bd6f30", "#cc8040"];
   for (let row = 0; row < 16; row++) {
@@ -298,7 +298,7 @@ function buildRoom() {
     while (x < 6.0) {
       let len = 1.8 + rand() * 2.4;
       if (x + len > 5.3) len = 6.06 - x;
-      k.box(len - 0.02, 0.12, 0.61, { p: [x + len / 2, -0.12, z], c: tones[Math.floor(rand() * 5)], f: F.wood, b: 0.028 });
+      k.box(len - 0.02, 0.12, 0.61, { p: [x + len / 2, -0.12, z], c: tones[Math.floor(rand() * 5)], f: F.wood, b: 0.028, cast: false });
       x += len;
     }
   }
@@ -310,7 +310,7 @@ function buildRoom() {
   a.absarc(5.72, 5.9, 0.4, 0, HALF, false);
   a.lineTo(-6.5, 6.3);
   a.closePath();
-  k.extrude(a, 0.5, { p: [0, 0, -5.5], c: C.cream, b: 0.12 });
+  k.extrude(a, 0.5, { p: [0, 0, -5.5], c: C.cream, b: 0.12, cast: false });
   // Window wall
   const b = new THREE.Shape();
   b.moveTo(-5.12, -0.12);
@@ -327,7 +327,7 @@ function buildRoom() {
   k.box(0.66, 6.52, 0.66, { p: [-6.25, -0.12, -5.25], c: C.cream, b: 0.15 });
 
   // Paint and panelling
-  k.box(11.95, 4.35, 0.08, { p: [0.0, 1.72, -4.99], c: C.wall, b: 0.03 });
+  k.box(11.95, 4.35, 0.08, { p: [0.0, 1.72, -4.99], c: C.wall, b: 0.03, cast: false });
   k.at(...onB, () => {
     const paint = new THREE.Shape();
     paint.moveTo(-4.98, 1.72);
@@ -339,18 +339,18 @@ function buildRoom() {
     k.extrude(paint, 0.06, { p: [0, 0, 0.47], c: C.wall, b: 0.02 });
   });
   for (let i = 0; i < 20; i++)
-    k.box(0.585, 1.62, 0.09, { p: [-5.7 + i * 0.6, 0, -4.97], c: C.cobalt, f: F.paint, b: 0.03 });
+    k.box(0.585, 1.62, 0.09, { p: [-5.7 + i * 0.6, 0, -4.97], c: C.cobalt, f: F.paint, b: 0.03, cast: false });
   for (let i = 0; i < 17; i++)
-    k.box(0.09, 1.62, 0.575, { p: [-5.97, 0, -4.7 + i * 0.592], c: C.cobalt, f: F.paint, b: 0.03 });
+    k.box(0.09, 1.62, 0.575, { p: [-5.97, 0, -4.7 + i * 0.592], c: C.cobalt, f: F.paint, b: 0.03, cast: false });
   k.box(12, 0.13, 0.2, { p: [0, 1.6, -4.93], c: C.cream, f: F.paint, b: 0.04 });
   k.box(0.2, 0.13, 10, { p: [-5.93, 1.6, 0], c: C.cream, f: F.paint, b: 0.04 });
-  k.box(12, 0.24, 0.15, { p: [0, 0, -4.9], c: C.cream, f: F.paint, b: 0.04 });
-  k.box(0.15, 0.24, 10, { p: [-5.9, 0, 0], c: C.cream, f: F.paint, b: 0.04 });
+  k.box(12, 0.24, 0.15, { p: [0, 0, -4.9], c: C.cream, f: F.paint, b: 0.04, cast: false });
+  k.box(0.15, 0.24, 10, { p: [-5.9, 0, 0], c: C.cream, f: F.paint, b: 0.04, cast: false });
 
   // Round rug that marks out the lab
   k.at([LAB[0], 0, LAB[2]], [0, 0, 0], () => {
     [[2.95, C.tomato, 0], [2.75, C.cream, 0.008], [2.6, C.tomato, 0.016]].forEach(([r, c, y]) =>
-      k.cyl(r, r, 0.045, { p: [0, y, 0], c, f: F.paper, b: 0.015, seg: 72 })
+      k.cyl(r, r, 0.045, { p: [0, y, 0], c, f: F.paper, b: 0.015, seg: 72, cast: false })
     );
     for (let i = 0; i < 24; i++) {
       const a = (i / 24) * Math.PI * 2;
@@ -454,8 +454,8 @@ function buildAi() {
           c: ["#fff8ea", "#f7ecd6", "#ffffff"][i % 3],
         }, 3 + (i % 3));
       }
-      k.crumple(0.17, { p: [-0.78, 0.12, 0.78], r: [1, 2, 0] }, 4);
-      k.crumple(0.15, { p: [-2.1, 0.11, -0.62], r: [2, 1, 0] }, 5);
+      k.crumple(0.17, { p: [-0.78, 0.12, 0.78], r: [1, 2, 0], alone: true }, 4);
+      k.crumple(0.15, { p: [-2.1, 0.11, -0.62], r: [2, 1, 0], alone: true }, 5);
 
       // Scanner bed
       k.box(1.42, 0.13, 1.25, { p: [0, 0, 0.42], c: C.ink, f: F.paint, b: 0.05 });
@@ -486,9 +486,9 @@ function buildAi() {
       k.tube([[0.2, 0.06, -0.8], [0.5, 0.03, -0.95], [0.9, 0.03, -0.85], [1.1, 0.02, -1.0], [1.15, -0.4, -1.12]], 0.03, { c: C.ink });
     });
     // A few that missed the crate
-    k.crumple(0.17, { p: [-2.2, 0.14, 2.05], r: [0, 1, 2] }, 3);
-    k.crumple(0.15, { p: [-2.4, 0.12, 1.45], r: [3, 1, 2] }, 5);
-    k.crumple(0.16, { p: [-1.1, 0.13, 1.6], r: [1, 4, 2] }, 4);
+    k.crumple(0.17, { p: [-2.2, 0.14, 2.05], r: [0, 1, 2], alone: true }, 3);
+    k.crumple(0.15, { p: [-2.4, 0.12, 1.45], r: [3, 1, 2], alone: true }, 5);
+    k.crumple(0.16, { p: [-1.1, 0.13, 1.6], r: [1, 4, 2], alone: true }, 4);
   });
   return k.build();
 }
@@ -534,7 +534,7 @@ function buildArm() {
   const sheet = new Kit();
   receiptSheet(sheet, [0, 0, 0], 0, 0.54, 0.92, 5);
   const ball = new Kit();
-  ball.crumple(0.19, {}, 4);
+  ball.crumple(0.19, { alone: true }, 4);
   return {
     turret: turret.build(), upper: upper.build(), fore: fore.build(), hand: hand.build(),
     finger: finger.build(), bar: bar.build(), sheet: sheet.build(), ball: ball.build(),
@@ -598,7 +598,7 @@ function buildThreeD(molar, small) {
   });
   const S = -5.42;
   k.add(molar, { p: [S, 4.24, -4.1], r: [0, 1.1, 0], s: 0.86, c: C.paper, f: F.paint, w: PRINTED });
-  k.add(new THREE.TorusKnotGeometry(0.31, 0.11, 110, 14), { p: [S, 4.74, -3.05], r: [0, 1.2, 0], c: C.tomato, f: F.paint, w: PRINTED });
+  k.add(new THREE.TorusKnotGeometry(0.31, 0.11, lite ? 64 : 110, lite ? 8 : 14), { p: [S, 4.74, -3.05], r: [0, 1.2, 0], c: C.tomato, f: F.paint, w: PRINTED });
   k.cyl(0.24, 0.27, 0.07, { p: [S, 4.24, -3.05], c: C.ink, f: F.paint });
   k.add(small, { p: [S, 4.24, -2.15], r: [0, 1.3, 0], s: 0.56, c: C.marigold, f: F.paint, w: PRINTED });
   // A full dental arch
@@ -624,7 +624,7 @@ function buildThreeD(molar, small) {
   });
   // Twisted vase
   const vase = new THREE.LatheGeometry(
-    [[0, 0], [0.2, 0], [0.29, 0.16], [0.28, 0.34], [0.16, 0.58], [0.19, 0.74], [0.17, 0.74], [0.13, 0.58], [0, 0.5]].map(([x, y]) => new THREE.Vector2(x, y)), 48
+    [[0, 0], [0.2, 0], [0.29, 0.16], [0.28, 0.34], [0.16, 0.58], [0.19, 0.74], [0.17, 0.74], [0.13, 0.58], [0, 0.5]].map(([x, y]) => new THREE.Vector2(x, y)), lite ? 32 : 48
   );
   const vp = vase.attributes.position;
   for (let i = 0; i < vp.count; i++) {
@@ -797,7 +797,7 @@ function buildHistory() {
     k.box(w + 0.02, h + 0.02, 0.1, { p: [0, 0, 0.03], mid: true, c: "#17318f", f: F.paper, b: 0.02 });
     LAND.forEach((ring) => {
       const s = new THREE.Shape(ring.map((pt) => new THREE.Vector2(...project(pt))));
-      k.extrude(s, 0.07, { p: [0, 0, 0.07], c: C.cream, f: F.paper, b: 0.012 });
+      k.extrude(s, 0.07, { p: [0, 0, 0.07], c: C.cream, f: F.paper, b: 0.012, cast: false });
     });
     // Thread between the pins, in the order the work happened
     for (let i = 0; i < PINS.length - 1; i++) {
@@ -987,16 +987,18 @@ const HALOS = [
 
 let cache = null;
 /** Everything in one go. Runs in the worker, or on the page where workers are missing. */
-export function getWorld() {
-  if (cache) return cache;
-  const print = molarGeometry(42);
-  const small = molarGeometry(22);
+export function getWorld(fewer = false) {
+  if (cache?.lite === fewer) return cache.world;
+  setLite(fewer);
+  leafSource = null;
+  const print = molarGeometry(lite ? 26 : 42);
+  const small = molarGeometry(lite ? 14 : 22);
   const k = new Kit();
   k.add(print, { s: 0.94, r: [0, 0.35, 0], c: C.paper, f: F.paint, w: PRINTED });
   const cage = molarCage(17);
-  const tooth = molarGeometry(66, 1);
+  const tooth = slimNormals(molarGeometry(lite ? 42 : 66, 1));
   tooth.translate(0, -TOOTH.foot, 0);
-  cache = {
+  const world = {
     room: buildRoom(),
     lab: buildLab(),
     labParts: buildLabParts(),
@@ -1020,5 +1022,6 @@ export function getWorld() {
     scan: Array.from(cage.dots.attributes.position.array).filter((_, i) => Math.floor(i / 3) % 2 === 0),
     halos: [...HALOS, ...BULBS],
   };
-  return cache;
+  cache = { lite, world };
+  return world;
 }

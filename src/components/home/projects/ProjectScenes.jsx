@@ -1,6 +1,9 @@
-import { useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { projects } from "@/content/portfolio";
+import Frames from "@/components/home/phone/Frames";
+import { useMedia } from "@/hooks/useMedia";
+import { PHONE } from "@/lib/quality";
 import Loader from "../loading/Loader";
 import { useStage } from "../scan/useStage";
 import s from "./projects.module.css";
@@ -14,7 +17,7 @@ const muster = (run) => {
   return [front, front - 0.22];
 };
 
-const SCENES = {
+export const SCENES = {
   "army-clash": {
     shape: "army", ...ON_LIGHT, body: "#7fa9ee", shade: "#4f79c4", rot: [0.46, -0.3, 0], sway: 0.05, turn: 0.2,
     n: [-0.35, 1, 0.25], loose: 0.1, scan: muster, advance: 0.7, floor: { y: -0.5, r: 5, flat: 0.8 }, fill: 0.84, fillNarrow: 1.06,
@@ -41,6 +44,8 @@ const SCENES = {
   },
 };
 
+const SHOWN = projects.filter((p) => SCENES[p.id]);
+
 const list = (items) => (items.length < 2 ? items.join("") : `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}`);
 
 function Action({ project: { href, cta } }) {
@@ -62,39 +67,97 @@ function Action({ project: { href, cta } }) {
 export default function ProjectScenes() {
   const root = useRef(null);
   const holder = useRef(null);
-  const { gl, waiting } = useStage({ root, holder, configs: SCENES, options: {} });
+  const deck = useRef(null);
+  const phone = useMedia(PHONE);
+  const [at, setAt] = useState(0);
+  const [open, setOpen] = useState({});
+  // Phones show pictures in a swipe deck, so they never need the canvas
+  const { gl, waiting } = useStage({ root, holder, configs: SCENES, options: {}, off: phone });
+
+  // Which card is in the middle of the deck: only a thin strip down its centre counts
+  useEffect(() => {
+    if (!phone) return undefined;
+    const cards = [...deck.current.children];
+    const middle = new IntersectionObserver(
+      (entries) => entries.forEach((e) => e.isIntersecting && setAt(cards.indexOf(e.target))),
+      { root: deck.current, rootMargin: "0px -49.5%" }
+    );
+    cards.forEach((card) => middle.observe(card));
+    return () => middle.disconnect();
+  }, [phone]);
 
   return (
     <section ref={root} id="projects" className={s.root} data-gl={gl ? "on" : "off"} data-chapter aria-labelledby="h-projects">
-      <h2 id="h-projects" className={s.hidden}>
-        Projects
-      </h2>
+      <div className={s.head}>
+        <h2 id="h-projects" className={s.hidden}>
+          Projects
+        </h2>
+        <p className={s.count}>
+          {at + 1} of {SHOWN.length}
+        </p>
+      </div>
       <div ref={holder} className={s.stage} aria-hidden="true" />
-      {projects
-        .filter((p) => SCENES[p.id])
-        .map((p, i) => (
-          <article key={p.id} id={p.id} className={s.scene} data-scene={p.id} data-side={i % 2 ? "right" : "left"} data-brief={p.detail ? undefined : ""} aria-labelledby={`h-${p.id}`}>
-            <div className={s.frame}>
-              <div className={s.copy} data-text>
-                <h3 id={`h-${p.id}`}>{p.name}</h3>
-                <p className={s.kind}>{p.kind}</p>
-                <p className={s.line}>{p.line}</p>
-                {p.id === "case-cloud" ? (
-                  <p className={s.detail}>
-                    <a href="#dental">See the dental work in detail</a>
-                  </p>
-                ) : (
-                  p.detail && <p className={s.detail}>{p.detail}</p>
-                )}
-                <p className={s.stack}>Built with {list(p.stack)}.</p>
-                <Action project={p} />
+      <div ref={deck} className={s.deck} tabIndex={phone ? 0 : undefined} role={phone ? "group" : undefined} aria-label={phone ? "Project cards" : undefined}>
+        {SHOWN.map((p, i) => {
+          // The case platform points to the dental chapter in place of its longer text
+          const across = p.id === "case-cloud";
+          const more = !across && Boolean(p.detail);
+          return (
+            <article
+              key={p.id}
+              id={p.id}
+              className={s.scene}
+              data-scene={p.id}
+              data-side={i % 2 ? "right" : "left"}
+              data-brief={p.detail ? undefined : ""}
+              data-fold={phone && more ? (open[p.id] ? "open" : "shut") : undefined}
+              aria-labelledby={`h-${p.id}`}
+            >
+              <div className={s.frame}>
+                <div className={s.shot}>
+                  <Frames name={p.id} />
+                </div>
+                <div className={s.copy} data-text>
+                  <h3 id={`h-${p.id}`}>{p.name}</h3>
+                  <p className={s.kind}>{p.kind}</p>
+                  <p className={s.line}>{p.line}</p>
+                  {across ? (
+                    <p className={`${s.detail} ${s.across}`}>
+                      <a href="#dental">See the dental work in detail</a>
+                    </p>
+                  ) : null}
+                  {more ? (
+                    <>
+                      <button
+                        type="button"
+                        className={s.toggle}
+                        aria-expanded={Boolean(open[p.id])}
+                        aria-controls={`more-${p.id}`}
+                        onClick={() => setOpen((now) => ({ ...now, [p.id]: !now[p.id] }))}
+                      >
+                        {open[p.id] ? "Hide details" : "Show details"}
+                      </button>
+                      <p id={`more-${p.id}`} className={s.detail}>
+                        {p.detail}
+                      </p>
+                    </>
+                  ) : null}
+                  <p className={s.stack}>Built with {list(p.stack)}.</p>
+                  <Action project={p} />
+                </div>
+                <div className={s.slot} data-slot>
+                  <Loader on={waiting(p.id)} />
+                </div>
               </div>
-              <div className={s.slot} data-slot>
-                <Loader on={waiting(p.id)} />
-              </div>
-            </div>
-          </article>
+            </article>
+          );
+        })}
+      </div>
+      <div className={s.dots} aria-hidden="true">
+        {SHOWN.map((p, i) => (
+          <span key={p.id} data-on={i === at ? "" : undefined} />
         ))}
+      </div>
     </section>
   );
 }

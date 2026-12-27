@@ -17,30 +17,51 @@ export default function SiteHeader({ onChapter }) {
   const [menu, setMenu] = useState(false);
   const toggle = useRef(null);
 
+  // Observers, so that scrolling costs nothing here until something actually changes
   useEffect(() => {
-    let frame = 0;
-    const read = () => {
-      frame = 0;
-      const room = document.getElementById("room");
-      setShown(room ? room.getBoundingClientRect().bottom < 90 : true);
-      const line = window.innerHeight * 0.4;
-      let found = null;
-      LINKS.forEach(([id]) => {
-        const box = document.getElementById(id)?.getBoundingClientRect();
-        if (box && box.top <= line && box.height > 0) found = id;
-      });
-      setCurrent(found);
+    // Shown once the bottom of the room has passed 90px from the top
+    const room = document.getElementById("room");
+    let top = null;
+    if (room) {
+      top = new IntersectionObserver((entries) => setShown(!entries[entries.length - 1].isIntersecting), { rootMargin: "-90px 0px 0px 0px" });
+      top.observe(room);
+    } else setShown(true);
+
+    const passed = new Set();
+    let reach = null;
+    let height = -1;
+    // A chapter can arrive after this header (its code is split off), so keep looking until all are there
+    const late = new MutationObserver(() => find());
+    const find = () => {
+      const found = LINKS.map(([id]) => document.getElementById(id)).filter(Boolean);
+      found.forEach((el) => reach.observe(el));
+      if (found.length === LINKS.length) late.disconnect();
     };
-    const queue = () => {
-      if (!frame) frame = requestAnimationFrame(read);
+    // The root runs from far above the page down to a line 40% down the screen,
+    // so a chapter is inside it exactly when its top has passed that line.
+    const watch = () => {
+      if (window.innerHeight === height) return;
+      height = window.innerHeight;
+      reach?.disconnect();
+      passed.clear();
+      reach = new IntersectionObserver(
+        (entries) => {
+          entries.forEach((e) => (e.isIntersecting ? passed.add(e.target.id) : passed.delete(e.target.id)));
+          setCurrent(LINKS.reduce((last, [id]) => (passed.has(id) ? id : last), null));
+        },
+        { rootMargin: `100000px 0px -${Math.round(height * 0.6)}px 0px` }
+      );
+      find();
     };
-    read();
-    window.addEventListener("scroll", queue, { passive: true });
-    window.addEventListener("resize", queue);
+    watch();
+    late.observe(document.body, { childList: true, subtree: true });
+    find();
+    window.addEventListener("resize", watch);
     return () => {
-      cancelAnimationFrame(frame);
-      window.removeEventListener("scroll", queue);
-      window.removeEventListener("resize", queue);
+      top?.disconnect();
+      reach.disconnect();
+      late.disconnect();
+      window.removeEventListener("resize", watch);
     };
   }, []);
 

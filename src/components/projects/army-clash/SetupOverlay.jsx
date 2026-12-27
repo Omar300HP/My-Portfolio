@@ -1,7 +1,10 @@
+import { useState } from "react";
 import { ARMY_COLORS, PAINT, PLATE, PRESETS, UNIT_META, UNIT_ORDER, totalUnits } from "./ui-data";
 
 // The Army composition screen: one HUD panel per Army with a stepper per Unit
 // Type, presets, a live unit total, and the big START button between them.
+// On phones globals.css turns the row into a bottom sheet (a side sheet when
+// held sideways) with one panel at a time, picked by the tabs.
 export default function SetupOverlay({
   cfgA,
   cfgB,
@@ -13,8 +16,12 @@ export default function SetupOverlay({
   onPreset,
   onStart,
 }) {
+  // After a Round the veterans are set; the other side is the one left to compose
+  const [tab, setTab] = useState(vetSide === "A" ? "B" : "A");
+
   return (
     <div
+      className="ac-setup"
       style={{
         position: "absolute",
         inset: 0,
@@ -26,8 +33,9 @@ export default function SetupOverlay({
         overflowX: "hidden",
       }}
     >
-      <div style={{ flex: "1 0 auto", minHeight: 96 }} />
+      <div className="ac-setup-space" style={{ flex: "1 0 auto", minHeight: 96 }} />
       <div
+        className="ac-sheet"
         style={{
           display: "flex",
           justifyContent: "space-between",
@@ -37,8 +45,25 @@ export default function SetupOverlay({
           flexWrap: "wrap",
         }}
       >
+        <div className="ac-tabs" role="group" aria-label="Army to edit">
+          {[["A", cfgA], ["B", cfgB]].map(([army, cfg]) => (
+            <button
+              key={army}
+              type="button"
+              className="ac-tab"
+              style={{ "--army-color": ARMY_COLORS[army] }}
+              aria-pressed={tab === army}
+              aria-controls={`ac-army-${army}`}
+              onClick={() => setTab(army)}
+            >
+              Army {army} · {totalUnits(cfg)}
+            </button>
+          ))}
+        </div>
+
         <ArmyPanel
           army="A"
+          shown={tab === "A"}
           cfg={cfgA}
           roundNum={roundNum}
           vetSide={vetSide}
@@ -60,6 +85,7 @@ export default function SetupOverlay({
         >
           {toast && (
             <div
+              className="ac-toast"
               style={{
                 fontSize: "0.86rem",
                 fontWeight: 800,
@@ -95,6 +121,7 @@ export default function SetupOverlay({
             ▶ START BATTLE
           </button>
           <div
+            className="ac-launch-hint"
             style={{
               fontSize: "0.8rem",
               fontWeight: 700,
@@ -106,14 +133,13 @@ export default function SetupOverlay({
               lineHeight: 1.5,
             }}
           >
-            CAV ▸ SWORD &amp; ARCHER · SPEAR ▸ CAV
-            <br />
-            ARCHER ▸ all at range · melee ▸ ARCHER
+            <CounterRules />
           </div>
         </div>
 
         <ArmyPanel
           army="B"
+          shown={tab === "B"}
           cfg={cfgB}
           roundNum={roundNum}
           vetSide={vetSide}
@@ -121,16 +147,29 @@ export default function SetupOverlay({
           onPreset={onPreset}
         />
       </div>
-      <div style={{ height: 18 }} />
+      <div className="ac-setup-foot" style={{ height: 18 }} />
     </div>
   );
 }
 
-function ArmyPanel({ army, cfg, roundNum, vetSide, onAdjust, onPreset }) {
+function CounterRules() {
+  return (
+    <>
+      CAV ▸ SWORD &amp; ARCHER · SPEAR ▸ CAV
+      <br />
+      ARCHER ▸ all at range · melee ▸ ARCHER
+    </>
+  );
+}
+
+function ArmyPanel({ army, shown, cfg, roundNum, vetSide, onAdjust, onPreset }) {
   const color = ARMY_COLORS[army];
 
   return (
     <div
+      id={`ac-army-${army}`}
+      className="ac-army"
+      data-shown={shown}
       style={{
         pointerEvents: "auto",
         flex: "0 1 440px",
@@ -142,6 +181,7 @@ function ArmyPanel({ army, cfg, roundNum, vetSide, onAdjust, onPreset }) {
       }}
     >
       <div
+        className="ac-army-head"
         style={{
           display: "flex",
           alignItems: "center",
@@ -173,6 +213,7 @@ function ArmyPanel({ army, cfg, roundNum, vetSide, onAdjust, onPreset }) {
 
       {vetSide === army && (
         <div
+          className="ac-veteran"
           style={{
             fontSize: "0.8rem",
             fontWeight: 800,
@@ -188,7 +229,7 @@ function ArmyPanel({ army, cfg, roundNum, vetSide, onAdjust, onPreset }) {
         <UnitRow key={type} army={army} type={type} count={cfg[type]} color={color} onAdjust={onAdjust} />
       ))}
 
-      <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 8 }}>
+      <div className="ac-presets" style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 8 }}>
         {PRESETS.map(([name, presetCfg]) => (
           <button
             key={name}
@@ -213,6 +254,10 @@ function ArmyPanel({ army, cfg, roundNum, vetSide, onAdjust, onPreset }) {
           </button>
         ))}
       </div>
+
+      <p className="ac-counters">
+        <CounterRules />
+      </p>
     </div>
   );
 }
@@ -223,7 +268,7 @@ function UnitRow({ army, type, count, color, onAdjust }) {
     <button
       type="button"
       onClick={() => onAdjust(army, type, delta)}
-      className="ac-step"
+      className={wide ? "ac-step ac-step-wide" : "ac-step"}
       style={{
         "--army-color": color,
         width: wide ? 34 : 28,
@@ -246,6 +291,7 @@ function UnitRow({ army, type, count, color, onAdjust }) {
 
   return (
     <div
+      className="ac-unit"
       style={{
         display: "flex",
         alignItems: "center",
@@ -255,6 +301,7 @@ function UnitRow({ army, type, count, color, onAdjust }) {
       }}
     >
       <span
+        className="ac-glyph"
         style={{
           width: 34,
           height: 34,
@@ -270,11 +317,15 @@ function UnitRow({ army, type, count, color, onAdjust }) {
       >
         {meta.glyph}
       </span>
-      <span style={{ flex: 1, minWidth: 0 }}>
-        <span style={{ display: "block", fontSize: "0.96rem", lineHeight: 1.25, fontWeight: 800 }}>
+      <span className="ac-unit-name" style={{ flex: 1, minWidth: 0 }}>
+        <span
+          className="ac-unit-label"
+          style={{ display: "block", fontSize: "0.96rem", lineHeight: 1.25, fontWeight: 800 }}
+        >
           {meta.label}
         </span>
         <span
+          className="ac-unit-sub"
           style={{
             display: "block",
             fontSize: "0.76rem",
@@ -288,10 +339,11 @@ function UnitRow({ army, type, count, color, onAdjust }) {
           {meta.sub}
         </span>
       </span>
-      <span style={{ display: "flex", alignItems: "center", gap: 3 }}>
+      <span className="ac-stepper" style={{ display: "flex", alignItems: "center", gap: 3 }}>
         {btn("-10", -10, true)}
         {btn("-", -1, false)}
         <span
+          className="ac-count"
           style={{
             width: 38,
             textAlign: "center",

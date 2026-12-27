@@ -1,0 +1,165 @@
+/* The machine chapter on a phone. Wider screens get the pinned version in MachineStory. */
+.phone {
+  display: none;
+}
+
+@media (max-width: 767px) {
+  .phone {
+    display: block;
+    /* The top clears the fixed site header */
+    padding: 68px 0 40px;
+  }
+  .title {
+    padding: 0 20px;
+    font-size: min(12.6vw, 56px);
+    font-weight: 900;
+    letter-spacing: -0.035em;
+    line-height: 0.95;
+    text-wrap: balance;
+  }
+  .intro {
+    max-width: 32em;
+    margin-top: 12px;
+    padding: 0 20px;
+    font-size: 16px;
+    line-height: 1.38;
+  }
+  .whole {
+    width: min(86vw, 480px);
+    margin: 8px auto;
+  }
+
+  .tabs {
+    display: flex;
+    gap: 2px;
+    margin: 0 12px 12px;
+    padding: 4px;
+    border-radius: 999px;
+    background: var(--marigold, #f9a91c);
+  }
+  .tabs button {
+    flex: 1 1 auto;
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0 4px;
+    border-radius: 999px;
+    font-size: 15px;
+    font-weight: 800;
+    touch-action: manipulation;
+  }
+  .tabs button[aria-current] {
+    background: var(--ink, #1b2150);
+    color: var(--cream, #fff1d8);
+  }
+
+  .deck {
+    position: relative;
+    display: flex;
+    gap: 12px;
+    overflow-x: auto;
+    padding: 0 16px;
+    scroll-padding: 0 16px;
+    scroll-snap-type: x mandatory;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+  }
+  .deck::-webkit-scrollbar {
+    display: none;
+  }
+  .card {
+    display: flex;
+    flex: 0 0 min(84vw, 420px);
+    flex-direction: column;
+    padding: 10px 18px 18px;
+    border-radius: 28px;
+    background: var(--marigold, #f9a91c);
+    scroll-snap-align: start;
+  }
+  /* Smaller on a short screen, so the whole card still fits under the header */
+  .part {
+    width: min(56vw, 260px);
+    width: min(56vw, 28svh, 260px);
+    margin: 0 auto;
+  }
+  .card h3 {
+    font-size: 36px;
+    font-weight: 900;
+    letter-spacing: -0.035em;
+    line-height: 1;
+  }
+  .line {
+    margin-top: 6px;
+    font-size: 16px;
+    font-weight: 800;
+    line-height: 1.32;
+  }
+  .line mark {
+    background: var(--ink, #1b2150);
+    color: var(--cream, #fff1d8);
+    padding: 0.02em 0.4em 0.08em;
+    border-radius: 999px;
+    white-space: nowrap;
+  }
+  .proof {
+    display: grid;
+    gap: 8px;
+    margin-top: 10px;
+    font-size: 15px;
+    line-height: 1.32;
+  }
+  .proof strong {
+    font-weight: 900;
+  }
+  .proof[data-open="false"] li:nth-child(n + 3) {
+    display: none;
+  }
+  .card .more {
+    align-self: flex-start;
+    min-height: 44px;
+    margin-top: 8px;
+    padding: 0 18px;
+    border-radius: 999px;
+    background: #ffdf9e;
+    font-size: 15px;
+    font-weight: 900;
+    touch-action: manipulation;
+  }
+  /* Cards are as tall as the tallest one, and the pills sit on the floor of each */
+  .pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: auto;
+    padding-top: 12px;
+  }
+  .pills li {
+    padding: 2px 10px;
+    border-radius: 999px;
+    background: #fff8ea;
+    font-size: 13px;
+    font-weight: 800;
+  }
+
+  .end {
+    display: flex;
+    align-items: center;
+    width: fit-content;
+    min-height: 52px;
+    margin: 24px auto 0;
+    padding: 0 30px;
+    border-radius: 999px;
+    background: var(--tomato, #c52f17);
+    color: #fff8ea;
+    font-size: 18px;
+    font-weight: 800;
+  }
+  .end:hover {
+    background: #a92510;
+  }
+}
+
+@media (max-width: 767px) and (max-height: 700px) {
+  .part {
+    width: min(56vw, 22svh);
+  }
+}

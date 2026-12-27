@@ -10,9 +10,9 @@ const angleOf = (p) => Math.round((Math.atan2(p[0], p[2]) * 180) / Math.PI + 360
 
 /**
  * The margin line editor. `connect` receives a setter that the stage calls with its margin API once the
- * molar is on screen; until then the buttons wait.
+ * molar is on screen; until then the buttons wait. `full` means it has the screen to itself.
  */
-export default function MarginEditor({ connect, slotClass, waiting }) {
+export default function MarginEditor({ connect, slotClass, waiting, full = false }) {
   const area = useRef(null);
   const ghost = useRef(null);
   const loupe = useRef(null);
@@ -268,7 +268,8 @@ export default function MarginEditor({ connect, slotClass, waiting }) {
     t.far += Math.hypot(dx, dy);
     t.x = event.clientX;
     t.y = event.clientY;
-    api.current.turn(dx, t.touch ? 0 : dy);
+    // In the page a vertical swipe scrolls; full screen it can tilt the tooth.
+    api.current.turn(dx, t.touch && !full ? 0 : dy);
   };
   const areaUp = (event) => {
     const t = area.current.turning;

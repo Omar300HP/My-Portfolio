@@ -241,6 +241,9 @@
   font-size: clamp(15px, 1.15vw, 17px);
   line-height: 1.5;
 }
+.first {
+  display: none;
+}
 
 .turn {
   position: absolute;
@@ -547,7 +550,7 @@
 .hero[data-flat="true"] .headline {
   font-size: clamp(52px, 10vw, 150px);
 }
-@media (min-width: 761px) {
+@media (min-width: 768px) {
   .hero[data-flat="true"][data-open="true"] .intro {
     left: calc(var(--gutter) + var(--panel) + 48px);
     width: auto;
@@ -566,7 +569,7 @@
 }
 
 /* Small laptops and tablets */
-@media (max-width: 1180px) and (min-width: 761px) {
+@media (max-width: 1180px) and (min-width: 768px) {
   .links a {
     padding: 8px 16px;
     font-size: 16px;
@@ -595,97 +598,51 @@
   }
 }
 
-/* Phones */
-@media (max-width: 760px) {
+/* Phones: the room above, and the deck of stations (phoneDeck.module.css) below it */
+@media (max-width: 767px) {
   .hero {
-    display: flow-root;
-    height: auto;
-    min-height: max(100svh, 620px);
-    overflow: clip;
+    --deck: calc(190px + env(safe-area-inset-bottom, 0px));
+    --dots: 44px;
+    --words: 200px; /* clear of the headline and the first sentence, two lines each */
   }
-  .stage {
-    height: max(100svh, 620px);
-    bottom: auto;
+  .nav,
+  .sides,
+  .turn,
+  .panel,
+  .lightText,
+  .whole {
+    display: none;
+  }
+  .first {
+    display: block;
   }
   .overviewFrame,
   .loaderFrame {
     left: 2px;
     right: 2px;
-    top: 252px;
-    bottom: auto;
-    height: calc(max(100svh, 620px) - 252px - 186px);
+    top: var(--words);
+    bottom: calc(var(--deck) + var(--dots));
   }
   .stationFrame,
   .hero[data-open="true"] .loaderFrame {
-    left: 58px;
-    right: 58px;
-    top: 72px;
-    bottom: auto;
-    height: calc(max(100svh, 620px) * 0.54 - 72px - 116px);
+    left: 20px;
+    right: 20px;
+    top: 84px;
+    bottom: calc(var(--deck) + var(--dots));
   }
   .top {
-    position: static;
-    display: block;
-  }
-  .who {
-    position: absolute;
-    z-index: 3;
-    left: 20px;
-    top: 16px;
+    inset: 16px 20px auto;
+    grid-template-columns: 1fr auto;
+    gap: 10px;
   }
   .who h1 {
-    font-size: 24px;
+    font-size: clamp(20px, 6.6vw, 24px);
   }
   .who p {
-    font-size: 15px;
+    font-size: clamp(14px, 4.3vw, 15px);
   }
-  .light {
-    position: absolute;
-    z-index: 3;
-    right: 18px;
-    top: 14px;
-  }
-  .lightText {
-    display: none;
-  }
-  .nav {
-    position: absolute;
-    z-index: 3;
-    left: 10px;
-    right: 10px;
-    top: calc(max(100svh, 620px) - 178px);
-    gap: 2px;
-    padding: 5px;
-    flex-wrap: wrap;
-    border-radius: 28px;
-    transition: top 0.55s cubic-bezier(0.2, 0.8, 0.2, 1);
-  }
-  .hero[data-open="true"] .nav {
-    top: calc(max(100svh, 620px) * 0.54 - 108px);
-  }
-  .nav button {
-    flex: 1 1 auto;
-    min-height: 44px;
-    min-width: 44px;
-    padding: 0 10px;
-    font-size: 16px;
-    letter-spacing: -0.02em;
-  }
-  /* Low in the view, just above the station buttons, where a thumb gets to */
-  .sides button {
-    --side-button: 50px;
-    top: calc(max(100svh, 620px) * 0.54 - 108px - 14px - var(--side-button));
-  }
-  .sides [data-side="Previous"] {
-    left: 10px;
-  }
-  .sides [data-side="Next"] {
-    right: 10px;
-  }
-  .sides button span {
-    opacity: 0;
-  }
-  .intro {
+  .intro,
+  .hero[data-flat="true"] .intro {
     top: 82px;
     bottom: auto;
     left: 20px;
@@ -693,59 +650,37 @@
     width: auto;
   }
   .headline {
-    font-size: clamp(30px, 8.9vw, 58px);
+    font-size: clamp(30px, 8.9vw, 36px);
     line-height: 1.02;
   }
   .about {
     max-width: none;
-    padding-top: 10px !important;
+    padding-top: 8px !important;
     font-size: 15px;
     line-height: 1.36;
   }
-  .turn {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
+  /* No room to look at, so the words stay */
+  .hero[data-flat="true"][data-open="true"] .intro {
+    opacity: 1;
+    visibility: visible;
+    transform: none;
   }
-  .turn:focus-within {
-    width: auto;
-    height: auto;
-    clip-path: none;
-    bottom: 150px;
+  .hero[data-flat="true"] .headline {
+    font-size: clamp(44px, 13vw, 64px);
   }
-  .panel {
-    position: relative;
-    left: auto;
-    top: auto;
-    width: auto;
-    max-height: none;
-    margin: calc(max(100svh, 620px) * 0.54) 0 0;
-    min-height: calc(max(100svh, 620px) * 0.46);
-    border-radius: 30px 30px 0 0;
-    animation-name: riseIn;
+}
+/* From here the first sentence fits on one line */
+@media (min-width: 375px) and (max-width: 767px) {
+  .hero {
+    --words: 188px;
   }
-  @keyframes riseIn {
-    from {
-      transform: translateY(100%);
-    }
+}
+@media (max-width: 767px) and (max-height: 640px) {
+  .hero {
+    --words: 158px;
   }
-  .panelHead {
-    padding: 22px 20px 0;
-  }
-  .panelBody {
-    padding: 14px 20px 92px;
-    overflow: visible;
-  }
-  .hero[data-flat="true"] .nav {
-    top: calc(max(100svh, 620px) - 178px);
-  }
-  .hero[data-flat="true"][data-open="true"] .nav {
-    top: 84px;
-  }
-  .hero[data-flat="true"] .panel {
-    margin-top: 206px;
+  .about {
+    display: none;
   }
 }
 

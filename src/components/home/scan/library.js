@@ -6,8 +6,19 @@ let inline = null;
 let waiting = null;
 let queue = Promise.resolve();
 
-export const isPhone = () => Math.min(window.innerWidth, window.innerHeight) < 600;
-export const pointCount = () => (isPhone() ? 18000 : 52000);
+const FULL = 52000;
+let fine = false;
+
+// Pictures made in advance want the full models, however small the window is that makes them.
+export const wantFull = () => {
+  fine = true;
+};
+export const isPhone = () => !fine && Math.min(window.innerWidth, window.innerHeight) < 600;
+export const pointCount = () => (isPhone() ? 18000 : FULL);
+
+// How many of a stage's `have` points to draw at a quality level. A model's points are dealt out in random
+// order (see finish() in shapes.js), so the first few thousand are an even sample of the whole.
+export const pointsAt = (level, have) => Math.min(have, Math.round(FULL * [1, 0.6, 0.4, 0.25][level]));
 
 function build(id) {
   const options = { id, count: pointCount(), small: isPhone() };

@@ -2,8 +2,8 @@ import Link from "next/link";
 import { disciplines, jobs, person, projects } from "@/content/portfolio";
 import css from "../home.module.css";
 
-const discipline = (id) => disciplines.find((d) => d.id === id);
-const job = (id) => jobs.find((j) => j.id === id);
+export const discipline = (id) => disciplines.find((d) => d.id === id);
+export const job = (id) => jobs.find((j) => j.id === id);
 
 /** main: the ones that also fit in the short station panel. */
 export function contactLinks() {
@@ -40,7 +40,7 @@ function JobList({ list, onJob, summary }) {
   );
 }
 
-const CONTENT = {
+export const CONTENT = {
   lab: {
     title: "Dental lab",
     cta: "See the dental work",

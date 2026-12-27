@@ -30,6 +30,7 @@ export default function TopBar({ seed, roundNum, bridge }) {
   return (
     <>
       <div
+        className="ac-bar"
         style={{
           position: "absolute",
           top: 0,
@@ -60,6 +61,7 @@ export default function TopBar({ seed, roundNum, bridge }) {
         <div style={{ marginLeft: "auto", display: "flex", alignItems: "center", gap: 8 }}>
           <span className="ac-wide" style={chip}>SEED {seed}</span>
           <span
+            className="ac-fps"
             style={chip}
             ref={(el) => {
               bridge.fps = el;
@@ -100,6 +102,7 @@ export default function TopBar({ seed, roundNum, bridge }) {
           ARMY CLASH
           {roundNum > 1 && (
             <span
+              className="ac-round"
               style={{
                 background: PAINT.marigold,
                 borderRadius: 999,

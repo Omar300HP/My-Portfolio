@@ -40,14 +40,18 @@ export function createArmy(units, { keep, stand, raw, mat, depth }) {
   });
 
   // `gone` is how far each side has walked. Steps follow the walk, so scrolling back walks them back.
-  function march(gone = 0, t = 0) {
+  // Nobody moves while it stays the same, so nothing is worked out or sent to the graphics card again.
+  let walked = null;
+  function march(gone = 0) {
+    if (gone === walked) return;
+    walked = gone;
     for (const g of groups) {
       const horse = g.kind === "rider";
       g.places.forEach(([x, z, dir, phase], i) => {
         const pace = gone * (horse ? 6.5 : 9) + phase;
         const walking = Math.min(1, gone * 6);
         const reach = horse ? gone * 1.12 : gone;
-        const idle = Math.sin(t * 1.6 + phase) * 0.012;
+        const idle = Math.sin(phase) * 0.012;
         p.set(x + dir * reach, Math.abs(Math.sin(pace)) * (horse ? 0.11 : 0.06) * walking, z);
         e.set(Math.sin(pace) * 0.07 * walking, dir > 0 ? 0 : Math.PI, (horse ? Math.cos(pace) * 0.1 : -0.06) * walking + idle);
         m.compose(p, q.setFromEuler(e), one).toArray(g.where.array, i * 16);

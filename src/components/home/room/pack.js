@@ -8,11 +8,11 @@ export function pack(value, buffers) {
     if (!value.boundingSphere) value.computeBoundingSphere();
     const attributes = Object.entries(value.attributes).map(([name, a]) => {
       buffers.add(a.array.buffer);
-      return [name, a.array, a.itemSize];
+      return [name, a.array, a.itemSize, a.normalized];
     });
     if (value.index) buffers.add(value.index.array.buffer);
     const { center, radius } = value.boundingSphere;
-    return { attributes, index: value.index?.array, sphere: [...center.toArray(), radius] };
+    return { attributes, index: value.index?.array, cast: value.userData.cast, sphere: [...center.toArray(), radius] };
   }
   if (Array.isArray(value)) return value.map((v) => pack(v, buffers));
   return Object.fromEntries(Object.entries(value).map(([key, v]) => [key, pack(v, buffers)]));
@@ -22,8 +22,9 @@ export function unpack(value) {
   if (!value || typeof value !== "object" || value.isBufferGeometry) return value;
   if (value.sphere) {
     const g = new THREE.BufferGeometry();
-    value.attributes.forEach(([name, array, size]) => g.setAttribute(name, new THREE.BufferAttribute(array, size)));
+    value.attributes.forEach(([name, array, size, normalized]) => g.setAttribute(name, new THREE.BufferAttribute(array, size, normalized)));
     if (value.index) g.setIndex(new THREE.BufferAttribute(value.index, 1));
+    if (value.cast !== undefined) g.userData.cast = value.cast;
     const [x, y, z, radius] = value.sphere;
     g.boundingSphere = new THREE.Sphere(new THREE.Vector3(x, y, z), radius);
     return g;

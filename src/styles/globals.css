@@ -94,22 +94,219 @@ body {
   outline-offset: 3px;
 }
 
-/* Narrow screens: the bar keeps one link, the title and the frame rate, and
-   the two morale plates sit side by side with the phase below them. */
-@media (max-width: 700px) {
+/* The frame rate is only worth showing while a battle is drawn every tick.
+   Hidden rather than removed, so the top bar does not shift. */
+.ac-root:not([data-mode="battle"]) .ac-fps {
+  visibility: hidden;
+}
+
+/* Parts only a phone or a finger shows */
+.ac-tabs,
+.ac-counters,
+.ac-hint-touch {
+  display: none;
+}
+@media (pointer: coarse) {
+  .ac-hint-fine {
+    display: none;
+  }
+  .ac-hint-touch {
+    display: inline;
+  }
+}
+
+/* Phones, held either way: the bar keeps one link, the title and the frame
+   rate; setup is a sheet under the battlefield; the two morale plates sit side
+   by side with the phase below them. ArmyClash.jsx has the same query. */
+@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) {
+  .ac-root {
+    --ac-sheet: min(58%, 460px);
+  }
   .ac-wide {
     display: none !important;
   }
+  .ac-bar {
+    padding: 8px !important;
+  }
+  .ac-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 0 10px !important;
+  }
   .ac-title {
-    left: 56% !important;
-    padding: 17px 14px 11px !important;
+    left: calc(50% + 20px) !important;
+    min-height: 56px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    padding: 4px 10px 6px !important;
   }
   .ac-title > div {
     font-size: 1.05rem !important;
   }
-  .ac-link {
-    padding: 9px 13px !important;
+  .ac-round {
+    display: block;
+    width: max-content;
+    margin: 0 auto !important;
+    font-size: 13px !important;
   }
+
+  /* Setup: the canvas ends where the sheet begins, a little under its corners */
+  .ac-root[data-mode="setup"] .ac-field {
+    bottom: calc(var(--ac-sheet) - 24px) !important;
+  }
+  .ac-setup {
+    overflow: hidden !important;
+  }
+  .ac-setup-space,
+  .ac-setup-foot {
+    display: none;
+  }
+  .ac-sheet {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: var(--ac-sheet);
+    flex-direction: column;
+    flex-wrap: nowrap !important;
+    justify-content: flex-start !important;
+    align-items: stretch !important;
+    gap: 8px !important;
+    padding: 10px 12px calc(10px + env(safe-area-inset-bottom)) !important;
+    pointer-events: auto;
+    background: #fff8ea;
+    border-radius: 24px 24px 0 0;
+    box-shadow: 0 -10px 30px -14px rgba(27, 33, 80, 0.45);
+  }
+  .ac-tabs {
+    display: flex;
+    flex: none;
+    gap: 8px;
+  }
+  .ac-tab {
+    flex: 1;
+    min-height: 44px;
+    border: none;
+    border-radius: 999px;
+    background: #ffeccb;
+    color: #1b2150;
+    font-family: inherit;
+    font-size: 15px;
+    font-weight: 900;
+    text-transform: uppercase;
+    font-variant-numeric: tabular-nums;
+    cursor: pointer;
+  }
+  .ac-tab:focus-visible {
+    outline: 3px solid #1b2150;
+    outline-offset: 2px;
+  }
+  .ac-tab[aria-pressed="true"] {
+    background: var(--army-color);
+    color: #fff8ea;
+  }
+  .ac-army {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 0 !important;
+    min-width: 0 !important;
+    min-height: 0;
+    overflow-y: auto !important;
+    overscroll-behavior: contain;
+    scrollbar-width: none;
+    padding: 0 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+  }
+  .ac-army[data-shown="false"] {
+    display: none;
+  }
+  .ac-army > * {
+    flex: none;
+  }
+  .ac-army-head,
+  .ac-unit-sub,
+  .ac-launch-hint {
+    display: none !important;
+  }
+  .ac-veteran {
+    order: -2;
+    font-size: 13px !important;
+  }
+  .ac-presets {
+    order: -1;
+    flex-wrap: nowrap !important;
+    gap: 8px !important;
+    margin: 0 !important;
+    padding: 4px;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+  }
+  .ac-army::-webkit-scrollbar,
+  .ac-presets::-webkit-scrollbar {
+    display: none;
+  }
+  .ac-preset {
+    flex: none;
+    min-height: 44px;
+    padding: 0 16px !important;
+    font-size: 13px !important;
+  }
+  /* A name is never cut: where it cannot share a line, the stepper moves down */
+  .ac-unit {
+    flex-wrap: wrap;
+    gap: 8px !important;
+    padding: 3px 0 !important;
+  }
+  .ac-unit-name {
+    flex: 1 0 auto !important;
+    white-space: nowrap;
+  }
+  .ac-unit-label {
+    font-size: 15px !important;
+  }
+  .ac-stepper {
+    margin-left: auto;
+    gap: 2px !important;
+  }
+  .ac-step {
+    width: 44px !important;
+    height: 44px !important;
+    font-size: 18px !important;
+  }
+  .ac-step-wide {
+    font-size: 13px !important;
+  }
+  .ac-count {
+    width: 32px !important;
+  }
+  .ac-counters {
+    display: block;
+    margin: 10px 0 0;
+    color: #4d5279;
+    font-size: 13px;
+    font-weight: 700;
+    line-height: 1.5;
+    text-align: center;
+  }
+  .ac-launch {
+    flex: none !important;
+    gap: 6px !important;
+    padding: 0 0 5px !important;
+  }
+  .ac-toast {
+    font-size: 13px !important;
+    text-align: center;
+  }
+  .ac-start {
+    width: 100%;
+    min-height: 52px;
+    padding: 0 !important;
+  }
+
   .ac-hud {
     gap: 10px !important;
     left: 12px !important;
@@ -117,15 +314,16 @@ body {
   }
   .ac-morale {
     flex: 1 1 38% !important;
-    padding: 8px 12px 11px !important;
+    min-width: 0;
+    padding: 8px 10px 11px !important;
     white-space: nowrap;
   }
   .ac-morale > div:first-child {
-    font-size: 0.8rem !important;
+    font-size: 13px !important;
     align-items: baseline;
   }
   .ac-morale-label {
-    font-size: 0.7rem;
+    font-size: 13px;
   }
   .ac-phase {
     order: 3;
@@ -133,8 +331,111 @@ body {
     flex-direction: row !important;
     justify-content: center;
   }
-  .ac-launch {
-    flex: 1 0 100% !important;
+  .ac-hint {
+    font-size: 13px !important;
+  }
+
+  .ac-results {
+    padding: 62px 0 calc(8px + env(safe-area-inset-bottom)) !important;
+  }
+  .ac-ghost,
+  .ac-result .ac-primary {
+    min-height: 44px;
+  }
+}
+
+/* Under 390px the plates and the unit rows give up their extras */
+@media (max-width: 389px) {
+  .ac-morale-label,
+  .ac-glyph,
+  .ac-nav-arrow {
+    display: none !important;
+  }
+}
+
+/* A phone held sideways: the sheet stands on the right, the bar and the field
+   keep to the left, and the battle HUD goes back to one row */
+@media (pointer: coarse) and (max-height: 500px) and (min-aspect-ratio: 1/1) {
+  .ac-root[data-mode="setup"] .ac-field {
+    bottom: 0 !important;
+    right: calc(50% - 24px) !important;
+  }
+  .ac-sheet {
+    left: 50%;
+    top: 0;
+    height: auto;
+    padding-top: 8px !important;
+    border-radius: 24px 0 0 24px;
+  }
+  .ac-root[data-mode="setup"] .ac-bar {
+    right: 50% !important;
+  }
+  .ac-root[data-mode="setup"] .ac-title {
+    left: calc(25% + 20px) !important;
+  }
+  .ac-root[data-mode="setup"] .ac-field-note {
+    right: 50%;
+  }
+  .ac-hud {
+    flex-wrap: nowrap !important;
+  }
+  .ac-morale {
+    flex: 1 1 0 !important;
+  }
+  .ac-phase {
+    order: 0;
+    flex: 0 0 auto !important;
+    flex-direction: column !important;
+  }
+  .ac-stripe {
+    height: 10px !important;
+    margin-bottom: 10px !important;
+  }
+  .ac-winner {
+    font-size: 2rem !important;
+  }
+  .ac-summary {
+    margin: 4px 0 8px !important;
+  }
+  .ac-table {
+    margin-bottom: 10px !important;
+  }
+  .ac-table > div {
+    padding-top: 5px !important;
+    padding-bottom: 5px !important;
+  }
+  .ac-result {
+    width: min(620px, 94vw) !important;
+    padding-bottom: 14px !important;
+  }
+}
+
+/* The Projects nav on one line, with targets a thumb can hit */
+@media (max-width: 767px) {
+  .ac-nav-row {
+    padding: 10px 12px !important;
+    gap: 8px !important;
+  }
+  .ac-nav-name,
+  .ac-foot-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    white-space: nowrap;
+  }
+  .ac-nav-name {
+    font-size: 0.9375rem !important;
+  }
+  .ac-nav-pills {
+    padding: 4px !important;
+    font-size: 0.875rem !important;
+  }
+  .ac-nav-pills a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 0 11px !important;
+    white-space: nowrap;
   }
 }
 
