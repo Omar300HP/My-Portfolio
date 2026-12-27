@@ -181,7 +181,7 @@ export default function BattleHud({ bridge, isManual, onResumeDirector }) {
       <div
         style={{
           position: "absolute",
-          bottom: 22,
+          bottom: "calc(22px + env(safe-area-inset-bottom))",
           left: "50%",
           transform: "translateX(-50%)",
           display: "flex",
@@ -202,6 +202,8 @@ export default function BattleHud({ bridge, isManual, onResumeDirector }) {
               borderRadius: 999,
               boxShadow: PLATE.boxShadow,
               padding: "12px 22px",
+              minHeight: 44,
+              whiteSpace: "nowrap",
               fontFamily: "inherit",
               fontSize: "0.92rem",
               fontWeight: 800,
@@ -213,6 +215,7 @@ export default function BattleHud({ bridge, isManual, onResumeDirector }) {
           </button>
         ) : (
           <span
+            className="ac-hint"
             style={{
               fontSize: "0.8rem",
               fontWeight: 700,
@@ -224,7 +227,11 @@ export default function BattleHud({ bridge, isManual, onResumeDirector }) {
               padding: "7px 16px",
             }}
           >
-            DRAG TO TAKE THE CAMERA · SCROLL TO ZOOM
+            {/* globals.css shows the one that matches the pointer */}
+            <span className="ac-hint-fine">DRAG TO TAKE THE CAMERA · SCROLL TO ZOOM</span>
+            <span className="ac-hint-touch" style={{ textTransform: "uppercase" }}>
+              Drag to orbit, pinch to zoom
+            </span>
           </span>
         )}
       </div>

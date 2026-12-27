@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createSimulation, nextRoundArmies } from "@/lib/army-clash";
 import Loader, { NoLoaders } from "@/components/home/loading/Loader";
+import { PHONE } from "@/lib/quality";
 import { usePrefersReducedMotion } from "./hooks";
 import {
   BALANCED,
@@ -20,6 +21,10 @@ import TopBar from "./TopBar";
 import SetupOverlay from "./SetupOverlay";
 import BattleHud from "./BattleHud";
 import ResultsOverlay from "./ResultsOverlay";
+
+// Phones, held either way. globals.css uses the same query for the layout.
+const COMPACT = `${PHONE}, (pointer: coarse) and (max-height: 500px)`;
+const zoomTo = (r) => Math.max(14, Math.min(150, r));
 
 // The Army Clash game. React state drives which screen shows (setup → battle
 // → results); everything per-frame (sim stepping, camera, HUD counters) lives
@@ -56,6 +61,13 @@ export default function ArmyClash() {
     reduced: false,
     mode: "setup",
     onDecided: null,
+    // What the canvas needs to know to decide whether to draw
+    dirty: true,
+    dragging: false,
+    flying: false,
+    zoomedAt: -Infinity,
+    shadowStale: false,
+    compact: false,
   }).current;
   game.reduced = reduced;
   game.mode = mode;
@@ -74,9 +86,21 @@ export default function ArmyClash() {
       game.sim = sim;
       game.deathClock = new Float32Array(sim.world.n).fill(-1);
       game.running = false;
+      game.dirty = true;
     },
     [game],
   );
+
+  useEffect(() => {
+    const query = window.matchMedia(COMPACT);
+    const update = () => {
+      game.compact = query.matches;
+      game.dirty = true;
+    };
+    update();
+    query.addEventListener?.("change", update);
+    return () => query.removeEventListener?.("change", update);
+  }, [game]);
 
   // Deploy preview: in setup mode the composed armies stand on the field.
   useEffect(() => {
@@ -213,17 +237,16 @@ export default function ArmyClash() {
     setIsManual(false);
   };
 
-  // Pointer / wheel camera control: dragging or scrolling takes the camera.
+  // Pointer / wheel camera control: dragging, pinching or scrolling takes the camera.
   const hostRef = useRef(null);
   const modeRef = useRef(mode);
   modeRef.current = mode;
   useEffect(() => {
     const host = hostRef.current;
     if (!host) return undefined;
-    let downId = null;
-    let lx = 0;
-    let ly = 0;
+    const pointers = new Map(); // id → last position; one orbits, two pinch
     let moved = 0;
+    let span = 0; // distance between two fingers
 
     const takeCamera = () => {
       if (!game.manual) {
@@ -231,19 +254,36 @@ export default function ArmyClash() {
         if (modeRef.current === "battle") setIsManual(true);
       }
     };
+    const fingerSpan = () => {
+      const [a, b] = pointers.values();
+      return Math.hypot(a.x - b.x, a.y - b.y);
+    };
     const down = (e) => {
       if (e.target.closest && e.target.closest("button,a")) return;
-      downId = e.pointerId;
-      lx = e.clientX;
-      ly = e.clientY;
-      moved = 0;
+      // A first finger means no other is down, whatever a lost "up" left behind
+      if (e.isPrimary) pointers.clear();
+      if (pointers.size >= 2) return;
+      pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      game.dragging = true;
+      if (pointers.size === 1) moved = 0;
+      else span = fingerSpan();
     };
     const move = (e) => {
-      if (downId === null) return;
-      const dx = e.clientX - lx;
-      const dy = e.clientY - ly;
-      lx = e.clientX;
-      ly = e.clientY;
+      const at = pointers.get(e.pointerId);
+      if (!at) return;
+      const dx = e.clientX - at.x;
+      const dy = e.clientY - at.y;
+      at.x = e.clientX;
+      at.y = e.clientY;
+      if (pointers.size === 2) {
+        const next = fingerSpan();
+        if (span && next) {
+          takeCamera();
+          game.orbit.r = zoomTo((game.orbit.r * span) / next);
+        }
+        span = next;
+        return;
+      }
       moved += Math.abs(dx) + Math.abs(dy);
       if (moved > 6) takeCamera();
       if (game.manual) {
@@ -251,30 +291,36 @@ export default function ArmyClash() {
         game.orbit.phi = Math.max(0.12, Math.min(1.25, game.orbit.phi + dy * 0.004));
       }
     };
-    const up = () => {
-      downId = null;
+    const up = (e) => {
+      pointers.delete(e.pointerId);
+      game.dragging = pointers.size > 0;
     };
     const wheel = (e) => {
       e.preventDefault();
       takeCamera();
-      game.orbit.r = Math.max(14, Math.min(150, game.orbit.r * (1 + e.deltaY * 0.001)));
+      game.zoomedAt = performance.now();
+      game.orbit.r = zoomTo(game.orbit.r * (1 + e.deltaY * 0.001));
     };
 
     host.addEventListener("pointerdown", down);
     window.addEventListener("pointermove", move);
     window.addEventListener("pointerup", up);
+    window.addEventListener("pointercancel", up);
     host.addEventListener("wheel", wheel, { passive: false });
     return () => {
+      game.dragging = false;
       host.removeEventListener("pointerdown", down);
       window.removeEventListener("pointermove", move);
       window.removeEventListener("pointerup", up);
+      window.removeEventListener("pointercancel", up);
       host.removeEventListener("wheel", wheel);
     };
   }, [game]);
 
   return (
     <div
-      className={rounded.className}
+      className={`ac-root ${rounded.className}`}
+      data-mode={mode}
       style={{
         position: "fixed",
         inset: 0,
@@ -284,7 +330,7 @@ export default function ArmyClash() {
         WebkitFontSmoothing: "antialiased",
       }}
     >
-      <div ref={hostRef} style={{ position: "absolute", inset: 0, cursor: "grab", touchAction: "none" }}>
+      <div ref={hostRef} className="ac-field" style={{ position: "absolute", inset: 0, cursor: "grab", touchAction: "none" }}>
         <BattleCanvas game={game} bridge={bridge} onStatus={setField} />
       </div>
 

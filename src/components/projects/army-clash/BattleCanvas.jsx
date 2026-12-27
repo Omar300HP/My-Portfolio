@@ -1,6 +1,7 @@
 import { Component, useEffect, useMemo, useRef, useState } from "react";
-import { Canvas, useFrame } from "@react-three/fiber";
+import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
+import { createPacer, getLevel, noteRenderer, onLevel, pixelRatio } from "@/lib/quality";
 import Battlefield, { HORIZON } from "./Battlefield";
 import { Dust, Figures } from "./figures";
 import { buildArrow } from "./scenery";
@@ -10,23 +11,31 @@ const SIM_STEP = 1 / 30;
 const ARROW_CAP = 260;
 const ARMIES = ["A", "B"];
 
-// Phones and small machines get lighter models, a smaller shadow map and fewer pixels.
-function pickQuality() {
-  const small =
-    window.matchMedia("(pointer: coarse)").matches ||
-    Math.min(window.innerWidth, window.innerHeight) < 600 ||
-    (navigator.hardwareConcurrency || 8) <= 4;
-  return small ? { detail: 0.62, shadow: 2048, dpr: 1.5 } : { detail: 1, shadow: 4096, dpr: 1.8 };
-}
+// Model detail and shadow map for each quality level. Both are built once; a level
+// that drops later lowers the pixel ratio and how often shadows are redrawn.
+const TIERS = [
+  { detail: 1, shadow: 4096 },
+  { detail: 0.8, shadow: 2048 },
+  { detail: 0.5, shadow: 1024 },
+  { detail: 0.4, shadow: 1024 },
+];
+const SHADOW_EVERY = [1, 2, 3, 3]; // drawn frames per shadow redraw while a battle moves
+const SHADOW_IDLE_MS = 250;
 
-// Asked before mounting the Canvas, so a browser without WebGL gets words, not a crash
-function hasWebGL() {
+// Asked before mounting the Canvas, so a browser without WebGL gets words, not a
+// crash. Returns the GPU's name from the same throwaway context, or null.
+function probeGPU() {
   try {
-    const gl = document.createElement("canvas").getContext("webgl2");
-    gl?.getExtension("WEBGL_lose_context")?.loseContext();
-    return Boolean(gl);
+    const canvas = document.createElement("canvas");
+    // Same preference as the Canvas, so a two-GPU laptop names the one that draws
+    const gl = canvas.getContext("webgl2", { powerPreference: "high-performance" });
+    if (!gl) return null;
+    const info = gl.getExtension("WEBGL_debug_renderer_info");
+    const name = String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER));
+    gl.getExtension("WEBGL_lose_context")?.loseContext();
+    return name;
   } catch {
-    return false;
+    return null;
   }
 }
 
@@ -53,9 +62,17 @@ class CanvasBoundary extends Component {
 export default function BattleCanvas({ game, bridge, onStatus }) {
   // Decided after mount: the server knows nothing about the device
   const [quality, setQuality] = useState(null);
+  const [dpr, setDpr] = useState(1);
   useEffect(() => {
-    if (hasWebGL()) setQuality(pickQuality());
-    else onStatus("failed");
+    const gpu = probeGPU();
+    if (gpu === null) {
+      onStatus("failed");
+      return undefined;
+    }
+    noteRenderer(gpu);
+    setQuality(TIERS[getLevel()]);
+    setDpr(pixelRatio());
+    return onLevel(() => setDpr(pixelRatio()));
   }, [onStatus]);
   if (!quality) return null;
   return (
@@ -64,18 +81,71 @@ export default function BattleCanvas({ game, bridge, onStatus }) {
         shadows="percentage"
         camera={{ fov: 42, near: 0.5, far: 900, position: [-66, 34, 0] }}
         gl={{ antialias: true, powerPreference: "high-performance" }}
-        dpr={[1, quality.dpr]}
+        dpr={dpr}
+        // Nothing is drawn until the Ticker asks for it
+        frameloop="demand"
         style={{ position: "absolute", inset: 0 }}
         onCreated={({ gl }) => {
           gl.toneMappingExposure = 1.05;
+          gl.shadowMap.autoUpdate = false; // Units says when
+          gl.domElement.addEventListener("webglcontextrestored", () => {
+            game.shadowStale = true;
+            game.dirty = true;
+          });
         }}
       >
         <color attach="background" args={[HORIZON]} />
         <Battlefield quality={quality} />
         <Units game={game} bridge={bridge} quality={quality} onDrawn={() => onStatus("ready")} />
+        <Ticker game={game} />
       </Canvas>
     </CanvasBoundary>
   );
+}
+
+// The canvas draws only when asked: every tick while something is happening, at the
+// pacer's ambient rate otherwise, and not at all in a hidden tab.
+function Ticker({ game }) {
+  const invalidate = useThree((state) => state.invalidate);
+  const size = useThree((state) => state.size);
+  const dpr = useThree((state) => state.viewport.dpr);
+
+  // A resized canvas is blank until it is drawn again
+  useEffect(() => {
+    game.dirty = true;
+  }, [game, size, dpr]);
+
+  useEffect(() => {
+    const pacer = createPacer();
+    let frame = 0;
+    const tick = (now) => {
+      if (!document.hidden) {
+        // Behind the results the camera only drifts, unless it is being handled
+        const moving =
+          game.dragging || now - game.zoomedAt < 300 || (game.flying && game.mode !== "results");
+        const due = pacer.due(now, game.mode === "battle" || moving);
+        if (due || game.dirty) {
+          game.dirty = false;
+          invalidate();
+        }
+      }
+      // Asked for after invalidate(): r3f's callback then runs before this one and can
+      // be asked again. The other way round, every second frame is lost.
+      frame = requestAnimationFrame(tick);
+    };
+    const shown = () => {
+      pacer.reset();
+      game.dirty = true;
+    };
+    document.addEventListener("visibilitychange", shown);
+    frame = requestAnimationFrame(tick);
+    return () => {
+      cancelAnimationFrame(frame);
+      document.removeEventListener("visibilitychange", shown);
+    };
+  }, [game, invalidate]);
+
+  return null;
 }
 
 function Units({ game, bridge, quality, onDrawn }) {
@@ -103,6 +173,7 @@ function Units({ game, bridge, quality, onDrawn }) {
   const action = useMemo(() => ({ x: 0, z: 0, sim: null }), []); // the melee being filmed
   const fps = useRef({ frames: 0, time: 0 });
   const firstFrame = useRef("waiting"); // then "drawing", then "reported"
+  const shadow = useRef({ sim: null, frames: 0, at: 0 }); // when it was last redrawn
 
   useFrame((state, rawDt) => {
     const dt = Math.min(0.05, rawDt || 0.016);
@@ -159,8 +230,29 @@ function Units({ game, bridge, quality, onDrawn }) {
     const battleDt = dt * game.timeScale;
     const blend = game.running ? Math.min(1, game.acc / SIM_STEP) : 1;
     figures.update(sim, game.deathClock, battleDt, t, blend, game.reduced ? noDust : dust.emit);
-    if (sim && firstFrame.current === "waiting") firstFrame.current = "drawing";
+    if (sim && firstFrame.current === "waiting") {
+      firstFrame.current = "drawing";
+      game.dirty = true; // a still field must draw once more to report it
+    }
     dust.update(battleDt);
+
+    // --- shadows ----------------------------------------------------------
+    // The dearest pass: every few frames while the battle moves, else when the
+    // armies change and a few times a second for the idle sway.
+    const last = shadow.current;
+    const now = performance.now();
+    last.frames++;
+    if (
+      last.sim !== sim ||
+      game.shadowStale ||
+      (game.running ? last.frames >= SHADOW_EVERY[getLevel()] : now - last.at > SHADOW_IDLE_MS)
+    ) {
+      state.gl.shadowMap.needsUpdate = true;
+      game.shadowStale = false;
+      last.sim = sim;
+      last.frames = 0;
+      last.at = now;
+    }
 
     // --- arrows -----------------------------------------------------------
     const arrowMesh = arrowRef.current;
@@ -183,16 +275,24 @@ function Units({ game, bridge, quality, onDrawn }) {
         }
       }
       arrowMesh.count = count;
-      arrowMesh.instanceMatrix.needsUpdate = true;
+      arrowMesh.visible = count > 0;
+      if (count) arrowMesh.instanceMatrix.needsUpdate = true;
     }
 
     // --- fps chip ---------------------------------------------------------
-    fps.current.frames++;
-    fps.current.time += dt;
-    if (fps.current.time >= 0.5) {
-      if (bridge.fps) {
-        bridge.fps.textContent = `${Math.round(fps.current.frames / fps.current.time)} FPS`;
+    // Only a battle is drawn every tick; the ambient pace elsewhere would read as
+    // lag, so the chip is hidden then and nothing is counted.
+    if (game.mode === "battle") {
+      fps.current.frames++;
+      fps.current.time += dt;
+      if (fps.current.time >= 0.5) {
+        if (bridge.fps) {
+          bridge.fps.textContent = `${Math.round(fps.current.frames / fps.current.time)} FPS`;
+        }
+        fps.current.frames = 0;
+        fps.current.time = 0;
       }
+    } else {
       fps.current.frames = 0;
       fps.current.time = 0;
     }
@@ -258,7 +358,8 @@ function updateHud(bridge, sim, game) {
 
 function updateCamera(camera, game, action, camPos, camTgt, dt, t) {
   // A tall, narrow screen needs a wider lens to keep both sides in the picture
-  const fov = camera.aspect < 1 ? 56 : 42;
+  const compact = game.compact && game.mode === "setup";
+  const fov = compact ? 50 : camera.aspect < 1 ? 56 : 42;
   if (camera.fov !== fov) {
     camera.fov = fov;
     camera.updateProjectionMatrix();
@@ -281,6 +382,16 @@ function updateCamera(camera, game, action, camPos, camTgt, dt, t) {
     px = cx + Math.sin(o.theta) * Math.cos(o.phi) * o.r;
     py = Math.sin(o.phi) * o.r;
     pz = cz + Math.cos(o.theta) * Math.cos(o.phi) * o.r;
+  } else if (compact) {
+    // On a phone the sheet is beside or under the canvas, not on it: side on,
+    // centred, and far enough back for both armies to fit the width.
+    const th = -Math.PI / 2 + Math.sin(t * (game.reduced ? 0.03 : 0.09)) * 0.25;
+    const halfWidth = Math.tan(THREE.MathUtils.degToRad(fov / 2)) * camera.aspect;
+    const back = Math.max(1, Math.min(1.7, 58 / (halfWidth * 99)));
+    px = Math.sin(th) * 82 * back;
+    py = 55 * back;
+    pz = Math.cos(th) * 82 * back;
+    ty = 3; // a little high, so the armies clear the top bar
   } else if (game.mode === "setup" || !game.running || !sim) {
     // Side on, armies left and right, drifting slowly; on a tall screen from one
     // end instead, so both still fit. Aimed low to keep them above the panels.
@@ -336,6 +447,9 @@ function updateCamera(camera, game, action, camPos, camTgt, dt, t) {
     }
   }
 
+  // Still on the way somewhere, as opposed to trailing the idle drift
+  game.flying =
+    Math.hypot(px - camPos.x, py - camPos.y, pz - camPos.z) > (game.manual ? 0.2 : 4);
   const k = 1 - Math.exp(-(game.manual ? 8 : 2.6) * dt);
   camPos.x += (px - camPos.x) * k;
   camPos.y += (py - camPos.y) * k;

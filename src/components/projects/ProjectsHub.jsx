@@ -38,7 +38,8 @@ export default function ProjectsHub() {
         minHeight: "100vh",
         WebkitFontSmoothing: "antialiased",
         position: "relative",
-        overflowX: "hidden",
+        // clip, not hidden: hidden makes a scroll container and the nav stops sticking
+        overflowX: "clip",
       }}
     >
       <HubNav />
@@ -99,7 +100,7 @@ export default function ProjectsHub() {
         }}
       >
         <span>© 2026 {person.name}</span>
-        <Link href="/" className="ac-text-link" style={{ color: PAINT.ink, textDecoration: "none" }}>
+        <Link href="/" className="ac-text-link ac-foot-link" style={{ color: PAINT.ink, textDecoration: "none" }}>
           ← Back to portfolio
         </Link>
       </footer>
@@ -111,6 +112,7 @@ function HubNav() {
   return (
     <nav style={{ position: "sticky", top: 0, zIndex: 50, background: PAINT.marigold }}>
       <div
+        className="ac-nav-row"
         style={{
           maxWidth: 1200,
           margin: "0 auto",
@@ -124,7 +126,7 @@ function HubNav() {
       >
         <Link
           href="/"
-          className="ac-text-link"
+          className="ac-text-link ac-nav-name"
           style={{
             textDecoration: "none",
             color: PAINT.ink,
@@ -136,6 +138,7 @@ function HubNav() {
           {person.name}
         </Link>
         <div
+          className="ac-nav-pills"
           style={{
             display: "flex",
             alignItems: "center",
@@ -151,7 +154,10 @@ function HubNav() {
             className="ac-text-link"
             style={{ textDecoration: "none", color: PAINT.ink, padding: "9px 18px", borderRadius: 999 }}
           >
-            ← Portfolio
+            <span className="ac-nav-arrow" aria-hidden>
+              ←{" "}
+            </span>
+            Portfolio
           </Link>
           <Link
             href="/#contact"

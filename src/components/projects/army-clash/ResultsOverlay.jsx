@@ -7,28 +7,37 @@ export default function ResultsOverlay({ result, onNextRound, onReplay, onRestar
 
   return (
     <div
+      className="ac-results"
       style={{
         position: "absolute",
         inset: 0,
         zIndex: 25,
-        display: "grid",
-        placeItems: "center",
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "center",
+        padding: "12px 0",
         background: "rgba(27,33,80,0.38)",
         pointerEvents: "auto",
       }}
     >
       <div
+        className="ac-result"
         style={{
           ...PLATE,
           width: "min(560px,92vw)",
           borderRadius: 30,
           padding: "0 clamp(20px,5vw,32px) clamp(20px,5vw,30px)",
-          overflow: "hidden",
+          // A short screen scrolls inside the card, so the buttons stay reachable
+          maxHeight: "100%",
+          overflowX: "hidden",
+          overflowY: "auto",
+          overscrollBehavior: "contain",
         }}
       >
         {/* The winner's colours across the top of the card */}
         <div
           aria-hidden
+          className="ac-stripe"
           style={{
             height: 26,
             margin: "0 calc(-1 * clamp(20px,5vw,32px)) 24px",
@@ -39,6 +48,7 @@ export default function ResultsOverlay({ result, onNextRound, onReplay, onRestar
           BATTLE RESOLVED — SEED {result.seed}
         </div>
         <div
+          className="ac-winner"
           style={{
             fontSize: "clamp(2.4rem,9vw,3.6rem)",
             fontWeight: 900,
@@ -50,6 +60,7 @@ export default function ResultsOverlay({ result, onNextRound, onReplay, onRestar
           ARMY {result.winner} WINS
         </div>
         <div
+          className="ac-summary"
           style={{
             fontSize: "1rem",
             fontWeight: 600,
@@ -62,6 +73,7 @@ export default function ResultsOverlay({ result, onNextRound, onReplay, onRestar
         </div>
 
         <div
+          className="ac-table"
           style={{
             background: PAINT.cream,
             borderRadius: 18,
