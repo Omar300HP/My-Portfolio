@@ -571,6 +571,19 @@ async function buildMachine({ font, names, segments = 96 }) {
     });
   }
 
+  // Clearcoat and anisotropy each add work to every pixel, so weak machines go without. The values are
+  // remembered because these materials outlive a visit, and captures always want them back.
+  const physical = new Map();
+  root.traverse(({ material }) => {
+    if (material?.isMeshPhysicalMaterial) physical.set(material, [material.clearcoat, material.anisotropy]);
+  });
+  function setDetail(full) {
+    physical.forEach(([clearcoat, anisotropy], material) => {
+      material.clearcoat = full ? clearcoat : 0;
+      material.anisotropy = full ? anisotropy : 0;
+    });
+  }
+
   update(0, 0, 0);
-  return { root, layers, anchors, update, release, screen: ui.userData.screen };
+  return { root, layers, anchors, update, release, setDetail, screen: ui.userData.screen };
 }

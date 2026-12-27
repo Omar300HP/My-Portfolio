@@ -45,11 +45,117 @@ export function seeded(seed) {
   };
 }
 
+/**
+ * Weaker machines get the same room from fewer pieces. On a phone the cost is all in the number of corners, not
+ * in the pixels, so round things keep just enough of them for the size they are seen at. Set before building.
+ */
+export let lite = false;
+export function setLite(on) {
+  if (on !== lite) cache.clear();
+  lite = on;
+}
+
 const cache = new Map();
 function cached(key, make) {
   if (!cache.has(key)) cache.set(key, make());
   return cache.get(key);
 }
+
+/** Turns [x, y, nx, ny] rings round the y axis. The first and last one are a cap's centre. */
+function turned(rings, segments) {
+  const pos = [];
+  const nor = [];
+  const index = [];
+  rings.forEach(([x, y, nx, ny], i) => {
+    const alone = i === 0 || i === rings.length - 1;
+    for (let j = 0; j < (alone ? 1 : segments); j++) {
+      const a = (j / segments) * Math.PI * 2;
+      pos.push(Math.sin(a) * x, y, Math.cos(a) * x);
+      nor.push(Math.sin(a) * nx, ny, Math.cos(a) * nx);
+    }
+  });
+  const at = (i, j) => (i === 0 ? 0 : 1 + (i - 1) * segments + (j % segments));
+  const last = rings.length - 1;
+  for (let i = 0; i < last; i++)
+    for (let j = 0; j < segments; j++) {
+      if (i > 0) index.push(at(i, j), at(i, j + 1), i + 1 === last ? at(last, 0) : at(i + 1, j));
+      if (i + 1 < last) index.push(at(i, j + 1), at(i + 1, j + 1), at(i + 1, j));
+    }
+  return shell(pos, nor, index);
+}
+
+function shell(pos, nor, index) {
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute("normal", new THREE.Float32BufferAttribute(nor, 3));
+  g.setIndex(index);
+  return g;
+}
+
+// Rounded edges here are flat strips whose normals turn from one side to the next, so the light still rounds them
+function liteCylinder(top, bottom, height, bevel, segments) {
+  const b = Math.min(bevel, height / 2.01, Math.max(Math.min(top, bottom), 0.02) * 0.98);
+  const slope = Math.hypot(height, bottom - top);
+  const nx = height / slope;
+  const ny = (bottom - top) / slope;
+  const round = b >= 0.05 && Math.max(top, bottom) > 0.4;
+  const k = Math.SQRT1_2;
+  const rings = [[0, 0, 0, -1], [Math.max(bottom - b, 0), 0, 0, -1]];
+  if (round) rings.push([bottom - b + b * k, b - b * k, k, -k]);
+  rings.push([bottom, b, nx, ny], [top, height - b, nx, ny]);
+  if (round) rings.push([top - b + b * k, height - b + b * k, k, k]);
+  rings.push([Math.max(top - b, 0), height, 0, 1], [0, height, 0, 1]);
+  return turned(rings, segments);
+}
+
+/** A box with one flat strip along each edge: 24 corners, against 152 for the round one. */
+function chamferBox(w, h, d, b) {
+  const half = [w / 2, h / 2, d / 2];
+  const pos = [];
+  const nor = [];
+  const index = [];
+  const id = {};
+  for (let axis = 0; axis < 3; axis++)
+    for (let bits = 0; bits < 8; bits++) {
+      const sign = [bits & 1 ? 1 : -1, bits & 2 ? 1 : -1, bits & 4 ? 1 : -1];
+      id[axis * 8 + bits] = pos.length / 3;
+      sign.forEach((s, i) => {
+        pos.push(s * (half[i] - (i === axis ? 0 : b)));
+        nor.push(i === axis ? s : 0);
+      });
+    }
+  const p = (i) => pos.slice(i * 3, i * 3 + 3);
+  // Whichever way round faces outwards
+  const tri = (a, c, e) => {
+    const [A, B, D] = [p(a), p(c), p(e)];
+    const u = B.map((v, i) => v - A[i]);
+    const v = D.map((x, i) => x - A[i]);
+    const out = (u[1] * v[2] - u[2] * v[1]) * (A[0] + B[0] + D[0]) + (u[2] * v[0] - u[0] * v[2]) * (A[1] + B[1] + D[1]) + (u[0] * v[1] - u[1] * v[0]) * (A[2] + B[2] + D[2]);
+    if (out > 0) index.push(a, c, e);
+    else index.push(a, e, c);
+  };
+  for (let axis = 0; axis < 3; axis++) {
+    const u = 1 << ((axis + 1) % 3);
+    const v = 1 << ((axis + 2) % 3);
+    const other = ((axis + 1) % 3) * 8;
+    [0, 1 << axis].forEach((side) => {
+      const q = (bits) => id[axis * 8 + (side | bits)];
+      tri(q(0), q(u), q(u | v));
+      tri(q(0), q(u | v), q(v));
+      // The strip between this side and the next one round
+      [0, u].forEach((edge) => {
+        const [a, c] = [side | edge, side | edge | v];
+        tri(id[axis * 8 + a], id[axis * 8 + c], id[other + c]);
+        tri(id[axis * 8 + a], id[other + c], id[other + a]);
+      });
+    });
+  }
+  for (let bits = 0; bits < 8; bits++) tri(id[bits], id[8 + bits], id[16 + bits]);
+  return shell(pos, nor, index);
+}
+
+// How many sides something of this radius needs to look round from the other side of the room
+const sides = (r) => (r < 0.05 ? 7 : r < 0.12 ? 10 : r < 0.2 ? 14 : r < 0.5 ? 22 : r < 0.7 ? 28 : r < 1.3 ? 32 : 48);
 
 export function roundedCylinder(top, bottom, height, bevel, segments = 28) {
   const b = Math.min(bevel, height / 2.01, Math.max(Math.min(top, bottom), 0.02) * 0.98);
@@ -67,14 +173,15 @@ export function roundedCylinder(top, bottom, height, bevel, segments = 28) {
 }
 
 export function extruded(shape, depth, bevel = 0.02, curveSegments = 14) {
+  if (lite && bevel < 0.02) bevel = 0;
   const g = new THREE.ExtrudeGeometry(shape, {
     depth: Math.max(depth - bevel * 2, 0.001),
     bevelEnabled: bevel > 0,
     bevelSize: bevel,
     bevelThickness: bevel,
     bevelOffset: -bevel,
-    bevelSegments: 3,
-    curveSegments,
+    bevelSegments: lite ? 1 : 3,
+    curveSegments: lite ? Math.ceil(curveSegments * 0.6) : curveSegments,
   });
   g.translate(0, 0, bevel);
   return toCreasedNormals(g, 0.7);
@@ -134,7 +241,7 @@ export function gearShape(radius, teeth, toothHeight, hole) {
 }
 
 function leafGeometry() {
-  const g = new THREE.SphereGeometry(0.5, 12, 12);
+  const g = lite ? new THREE.SphereGeometry(0.5, 8, 5) : new THREE.SphereGeometry(0.5, 12, 12);
   const p = g.attributes.position;
   for (let i = 0; i < p.count; i++) {
     const y = p.getY(i) + 0.5;
@@ -146,8 +253,8 @@ function leafGeometry() {
   return g;
 }
 
-function crumpledGeometry(seed) {
-  const g = new THREE.IcosahedronGeometry(1, 3);
+function crumpledGeometry(seed, detail) {
+  const g = new THREE.IcosahedronGeometry(1, detail);
   const p = g.attributes.position;
   const v = new THREE.Vector3();
   const rand = seeded(seed);
@@ -168,6 +275,137 @@ function crumpledGeometry(seed) {
   g.computeVertexNormals();
   return g;
 }
+
+/**
+ * Same triangles, in an order that keeps coming back to corners the graphics card has just worked out
+ * (Sander, Nehab and Barczak, "Fast triangle reordering for vertex locality"). Saves about a third of them.
+ */
+function reordered(index, corners, room = 14) {
+  const start = new Uint32Array(corners + 1);
+  index.forEach((v) => { start[v + 1]++; });
+  for (let v = 0; v < corners; v++) start[v + 1] += start[v];
+  const uses = new Uint32Array(index.length);
+  const fill = start.slice();
+  index.forEach((v, i) => { uses[fill[v]++] = Math.floor(i / 3); });
+  const left = new Int32Array(corners);
+  for (let v = 0; v < corners; v++) left[v] = start[v + 1] - start[v];
+  const seen = new Int32Array(corners);
+  const done = new Uint8Array(index.length / 3);
+  const recent = [];
+  const out = [];
+  let now = room + 1;
+  let next = 0;
+  let fan = 0;
+  while (fan >= 0) {
+    const ring = [];
+    for (let u = start[fan]; u < start[fan + 1]; u++) {
+      const t = uses[u];
+      if (done[t]) continue;
+      done[t] = 1;
+      for (let j = 0; j < 3; j++) {
+        const v = index[t * 3 + j];
+        out.push(v);
+        recent.push(v);
+        ring.push(v);
+        left[v]--;
+        if (now - seen[v] > room) seen[v] = now++;
+      }
+    }
+    // Go on from the oldest corner that will still be remembered once its own triangles are drawn
+    fan = -1;
+    let best = -1;
+    ring.forEach((v) => {
+      if (left[v] <= 0) return;
+      const age = now - seen[v];
+      const worth = age + 2 * left[v] <= room ? age : 0;
+      if (worth > best) {
+        best = worth;
+        fan = v;
+      }
+    });
+    while (fan < 0 && recent.length) {
+      const v = recent.pop();
+      if (left[v] > 0) fan = v;
+    }
+    while (fan < 0 && next < corners) {
+      if (left[next] > 0) fan = next;
+      next++;
+    }
+  }
+  return out;
+}
+
+/**
+ * The corners of a shape without the ones that say the same thing twice, and without the triangles that have
+ * no area (the tips of everything turned on a lathe). Kept per shape, as most shapes are used many times.
+ */
+const welds = new WeakMap();
+function welded(source) {
+  if (welds.has(source)) return welds.get(source);
+  const pos = source.attributes.position;
+  const nor = source.attributes.normal;
+  const n = pos.count;
+  const keys = new Int32Array(n * 6);
+  for (let i = 0; i < n; i++) {
+    keys[i * 6] = Math.round(pos.getX(i) * 1e5);
+    keys[i * 6 + 1] = Math.round(pos.getY(i) * 1e5);
+    keys[i * 6 + 2] = Math.round(pos.getZ(i) * 1e5);
+    keys[i * 6 + 3] = Math.round(nor.getX(i) * 1e4);
+    keys[i * 6 + 4] = Math.round(nor.getY(i) * 1e4);
+    keys[i * 6 + 5] = Math.round(nor.getZ(i) * 1e4);
+  }
+  let size = 1;
+  while (size < n * 2) size *= 2;
+  const table = new Int32Array(size).fill(-1);
+  const to = new Uint32Array(n);
+  const from = [];
+  for (let i = 0; i < n; i++) {
+    let hash = 0;
+    for (let j = 0; j < 6; j++) hash = Math.imul(hash ^ keys[i * 6 + j], 0x9e3779b1) ^ (hash >>> 15);
+    hash = (hash ^ (hash >>> 13)) & (size - 1);
+    for (;;) {
+      const other = table[hash];
+      if (other < 0) {
+        table[hash] = from.length;
+        to[i] = from.length;
+        from.push(i);
+        break;
+      }
+      let same = true;
+      for (let j = 0; j < 6 && same; j++) same = keys[from[other] * 6 + j] === keys[i * 6 + j];
+      if (same) {
+        to[i] = other;
+        break;
+      }
+      hash = (hash + 1) & (size - 1);
+    }
+  }
+  const index = [];
+  const place = (i) => [keys[from[i] * 6], keys[from[i] * 6 + 1], keys[from[i] * 6 + 2]].join();
+  const total = source.index ? source.index.count : n;
+  for (let i = 0; i < total; i += 3) {
+    const [a, b, c] = [i, i + 1, i + 2].map((j) => to[source.index ? source.index.getX(j) : j]);
+    if (a === b || b === c || a === c) continue;
+    const [A, B, D] = [place(a), place(b), place(c)];
+    if (A !== B && B !== D && A !== D) index.push(a, b, c);
+  }
+  const weld = { from, index: reordered(index, from.length) };
+  welds.set(source, weld);
+  return weld;
+}
+
+/** Normals as 16 bit steps, four to a corner because graphics cards read those in one go. */
+const short = (v) => Math.round(Math.max(-1, Math.min(1, v)) * 32767);
+export function slimNormals(g) {
+  const { array, count } = g.attributes.normal;
+  const out = new Int16Array(count * 4);
+  for (let i = 0; i < count; i++) for (let j = 0; j < 3; j++) out[i * 4 + j] = short(array[i * 3 + j]);
+  g.setAttribute("normal", new THREE.BufferAttribute(out, 4, true));
+  return g;
+}
+
+/** The smallest index that can count this far. */
+const indexFor = (list, corners) => new THREE.BufferAttribute(corners > 65535 ? new Uint32Array(list) : new Uint16Array(list), 1);
 
 const DEFAULT = { p: [0, 0, 0], r: [0, 0, 0], s: 1, c: C.cream, f: F.clay, glow: 0, w: 0 };
 const _m = new THREE.Matrix4();
@@ -201,31 +439,40 @@ export class Kit {
 
   add(source, options, lift = 0) {
     const o = { ...DEFAULT, ...options };
-    const geo = source.index ? source.toNonIndexed() : source;
-    const pos = geo.attributes.position;
-    const nor = geo.attributes.normal;
-    const n = pos.count;
+    const { from, index } = welded(source);
+    const pos = source.attributes.position;
+    const nor = source.attributes.normal;
+    const n = from.length;
     const s = Array.isArray(o.s) ? o.s : [o.s, o.s, o.s];
     _m.compose(_p.set(...o.p), _q.setFromEuler(_e.set(...o.r)), _s.set(...s));
     _m.premultiply(this.frames[this.frames.length - 1]);
     _n.getNormalMatrix(_m);
-    _c.set(o.c);
+    // One tone for the whole part: colour as written (sRGB, so nothing is lost in 8 bits) and roughness, then
+    // metalness and glow in one number. materials.js takes them apart again.
+    const hex = _c.set(o.c).getHex();
+    const tone = [hex >> 16, (hex >> 8) & 255, hex & 255, Math.round(o.f[0] * 255)];
+    const shine = Math.round(o.f[1] * 255) + 256 * Math.round(o.glow * 1000);
     const P = new Float32Array(n * 3);
-    const N = new Float32Array(n * 3);
-    const K = new Float32Array(n * 3);
-    const M = new Float32Array(n * 4);
+    const N = new Int16Array(n * 4);
+    const K = new Uint8Array(n * 4);
+    const M = new Float32Array(n * 2);
+    const box = new THREE.Box3();
     for (let i = 0; i < n; i++) {
-      _v.fromBufferAttribute(pos, i);
+      _v.fromBufferAttribute(pos, from[i]);
       _v.y += lift;
-      _v.applyMatrix4(_m).toArray(P, i * 3);
-      _v.fromBufferAttribute(nor, i).applyMatrix3(_n).normalize().toArray(N, i * 3);
-      _c.toArray(K, i * 3);
-      M[i * 4] = o.f[0];
-      M[i * 4 + 1] = o.f[1];
-      M[i * 4 + 2] = o.glow;
-      M[i * 4 + 3] = o.w;
+      box.expandByPoint(_v.applyMatrix4(_m));
+      _v.toArray(P, i * 3);
+      _v.fromBufferAttribute(nor, from[i]).applyMatrix3(_n).normalize();
+      N[i * 4] = short(_v.x);
+      N[i * 4 + 1] = short(_v.y);
+      N[i * 4 + 2] = short(_v.z);
+      K.set(tone, i * 4);
+      M[i * 2] = shine;
+      M[i * 2 + 1] = o.w;
     }
-    this.chunks.push({ P, N, K, M });
+    // A shadow smaller than this is lost in the soft edge of a small shadow map
+    const casts = !lite || (o.cast !== false && box.getSize(_v).length() > 0.16);
+    this.chunks.push({ P, N, K, M, index, casts });
     this.count += n;
     return this;
   }
@@ -235,29 +482,33 @@ export class Kit {
     const b = Math.min(o.b ?? Math.min(w, h, d) * 0.22, Math.min(w, h, d) * 0.49);
     // Anything thin gets a single bevel step; the rest gets a proper round
     const steps = [w, h, d].sort((m, n) => m - n)[1] < 0.2 ? 1 : 2;
-    const g = cached(`b${w},${h},${d},${b}`, () => new RoundedBoxGeometry(w, h, d, steps, b));
+    const g = cached(`b${w},${h},${d},${b}`, () =>
+      lite && b < 0.1 ? chamferBox(w, h, d, b) : new RoundedBoxGeometry(w, h, d, steps, b)
+    );
     return this.add(g, o, o.mid ? 0 : h / 2);
   }
 
   cyl(top, bottom, h, o = {}) {
     const b = o.b ?? Math.min(0.04, h * 0.3);
-    const seg = o.seg ?? 28;
+    const most = o.seg ?? 28;
+    const seg = lite ? Math.min(most, sides(Math.max(top, bottom))) : most;
     const g = cached(`c${top},${bottom},${h},${b},${seg}`, () =>
-      roundedCylinder(top, bottom, h, b, seg)
+      (lite ? liteCylinder : roundedCylinder)(top, bottom, h, b, seg)
     );
     return this.add(g, o, o.mid ? -h / 2 : 0);
   }
 
   ball(r, o = {}) {
     const small = r < 0.05;
-    const g = cached(`ball${small}`, () => new THREE.SphereGeometry(1, small ? 10 : 24, small ? 7 : 16));
+    const [across, up] = lite ? (r < 0.04 ? [6, 4] : r < 0.12 ? [10, 7] : r < 0.25 ? [16, 10] : [20, 13]) : small ? [10, 7] : [24, 16];
+    const g = cached(`ball${across}`, () => new THREE.SphereGeometry(1, across, up));
     const s = Array.isArray(o.s) ? o.s.map((k) => k * r) : r;
     return this.add(g, { ...o, s });
   }
 
   lathe(points, o = {}, segments = 32) {
     return this.add(
-      new THREE.LatheGeometry(points.map(([x, y]) => new THREE.Vector2(x, y)), segments),
+      new THREE.LatheGeometry(points.map(([x, y]) => new THREE.Vector2(x, y)), lite ? Math.ceil(segments * 0.6) : segments),
       o
     );
   }
@@ -269,11 +520,13 @@ export class Kit {
       "catmullrom",
       o.tension ?? 0.5
     );
-    return this.add(new THREE.TubeGeometry(curve, segments, radius, 9, closed), o);
+    const [along, round] = lite ? [Math.ceil(segments * 0.5), radius < 0.05 ? 5 : 8] : [segments, 9];
+    return this.add(new THREE.TubeGeometry(curve, along, radius, round, closed), o);
   }
 
   torus(r, tube, o = {}, arc = Math.PI * 2) {
-    return this.add(new THREE.TorusGeometry(r, tube, 12, 36, arc), o);
+    const [round, along] = lite ? [tube < 0.05 ? 5 : 8, Math.ceil(((r < 0.2 ? 14 : r < 1 ? 24 : 40) * arc) / (Math.PI * 2))] : [12, 36];
+    return this.add(new THREE.TorusGeometry(r, tube, round, along, arc), o);
   }
 
   extrude(shape, depth, o = {}) {
@@ -284,8 +537,10 @@ export class Kit {
     return this.add(cached("leaf", leafGeometry), o);
   }
 
+  /** alone: not one of a heap, so its outline shows. */
   crumple(r, o = {}, seed = 3) {
-    return this.add(cached(`cr${seed}`, () => crumpledGeometry(seed)), {
+    const detail = lite ? (o.alone ? 2 : 1) : 3;
+    return this.add(cached(`cr${seed},${detail}`, () => crumpledGeometry(seed, detail)), {
       c: C.paper,
       f: F.paper,
       ...o,
@@ -294,22 +549,37 @@ export class Kit {
   }
 
   build() {
+    // Parts whose shadow is worth drawing go first, so the shadow pass can stop after them
+    if (lite) this.chunks.sort((a, b) => b.casts - a.casts);
     const g = new THREE.BufferGeometry();
-    const join = (key, size) => {
-      const out = new Float32Array(this.count * size);
+    const join = (key, size, Type, normalized) => {
+      const out = new Type(this.count * size);
       let offset = 0;
       this.chunks.forEach((chunk) => {
         out.set(chunk[key], offset);
         offset += chunk[key].length;
       });
-      return new THREE.BufferAttribute(out, size);
+      return new THREE.BufferAttribute(out, size, normalized);
     };
-    g.setAttribute("position", join("P", 3));
-    g.setAttribute("normal", join("N", 3));
-    g.setAttribute("color", join("K", 3));
-    g.setAttribute("aMat", join("M", 4));
+    g.setAttribute("position", join("P", 3, Float32Array));
+    g.setAttribute("normal", join("N", 4, Int16Array, true));
+    g.setAttribute("color", join("K", 4, Uint8Array, true));
+    g.setAttribute("aMat", join("M", 2, Float32Array));
+    const length = this.chunks.reduce((sum, { index }) => sum + index.length, 0);
+    const index = this.count > 65535 ? new Uint32Array(length) : new Uint16Array(length);
+    let at = 0;
+    let first = 0;
+    let cast = 0;
+    this.chunks.forEach((chunk) => {
+      for (let i = 0; i < chunk.index.length; i++) index[at++] = first + chunk.index[i];
+      first += chunk.P.length / 3;
+      if (chunk.casts) cast = at;
+    });
+    g.setIndex(new THREE.BufferAttribute(index, 1));
+    g.userData.cast = cast;
     g.computeBoundingSphere();
     this.chunks = [];
+    this.count = 0;
     return g;
   }
 }
@@ -402,7 +672,7 @@ export function meshField(field, min, max, n) {
     normals.push(nv.x, nv.y, nv.z);
   }
   g.setAttribute("normal", new THREE.Float32BufferAttribute(normals, 3));
-  g.setIndex(index);
+  g.setIndex(indexFor(reordered(index, verts.length / 3), verts.length / 3));
   g.userData.edges = edgeSet;
   return g;
 }
@@ -439,13 +709,11 @@ export function molarCage(n = 24) {
   const nor = g.attributes.normal.array;
   const lifted = p.map((v, i) => v + nor[i] * 0.012);
   const lines = [];
-  g.userData.edges.forEach((key) => {
-    const [a, b] = key.split("_").map(Number);
-    lines.push(...lifted.slice(a * 3, a * 3 + 3), ...lifted.slice(b * 3, b * 3 + 3));
-  });
+  g.userData.edges.forEach((key) => lines.push(...key.split("_").map(Number)));
   g.dispose();
   const wire = new THREE.BufferGeometry();
-  wire.setAttribute("position", new THREE.Float32BufferAttribute(lines, 3));
+  wire.setAttribute("position", new THREE.BufferAttribute(new Float32Array(lifted), 3));
+  wire.setIndex(indexFor(lines, p.length / 3));
   const dots = new THREE.BufferGeometry();
   dots.setAttribute("position", new THREE.BufferAttribute(new Float32Array(lifted), 3));
   return { wire, dots };

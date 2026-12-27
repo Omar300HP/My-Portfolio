@@ -6,7 +6,6 @@ export default function ArmyClashPage() {
     <>
       <Head>
         <title>Army Clash — Omar AbdelHalim</title>
-        <meta name="viewport" content="width=device-width, initial-scale=1" />
         <meta
           name="description"
           content="Army Clash — a real-time, agent-based army battle simulation built with Three.js and react-three-fiber. Compose two armies and watch the winner emerge."

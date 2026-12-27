@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useMedia } from "@/hooks/useMedia";
+import { PHONE } from "@/lib/quality";
 import { LAYERS } from "./content";
 import { CLOSED, EXPLODED, FIRST_LAYER, framesFor } from "./layout";
+import PhoneMachine, { INTRO, Marked, TITLE } from "./PhoneMachine";
 import Loader from "../loading/Loader";
 import css from "./machine.module.css";
 
@@ -13,18 +16,6 @@ const LABELS = [
     l.callouts.map(([text, slot]) => ({ key: `${l.id}:${text}`, station: FIRST_LAYER + i, text, slot }))
   ),
 ];
-
-function Marked({ text, mark }) {
-  const at = mark ? text.indexOf(mark) : -1;
-  if (at < 0) return text;
-  return (
-    <>
-      {text.slice(0, at)}
-      <mark>{mark}</mark>
-      {text.slice(at + mark.length)}
-    </>
-  );
-}
 
 const clamp01 = (x) => Math.min(1, Math.max(0, x));
 const ease = (t) => t * t * (3 - 2 * t);
@@ -42,14 +33,13 @@ const NO_SCRIPT = `<style>
 .${css.root}{height:auto!important}
 .${css.pin}{position:static!important;height:auto!important;overflow:visible!important;padding:64px 0}
 .${css.panel}{position:static!important;width:auto!important;max-width:720px;padding:0 24px!important;margin:0 auto 72px;opacity:1!important;background:none!important;box-shadow:none!important}
-.${css.sheet},.${css.controls},.${css.overlay}{display:none!important}
+.${css.controls},.${css.overlay}{display:none!important}
 </style>`;
 
 export default function MachineStory() {
   const section = useRef(null);
   const canvas = useRef(null);
   const pin = useRef(null);
-  const sheet = useRef(null);
   const apart = useRef(null);
   const panels = useRef([]);
   const labels = useRef([]);
@@ -63,6 +53,8 @@ export default function MachineStory() {
   const [drawn, setDrawn] = useState(false);
   const [away, setAway] = useState(false); // too far to be loading
   const [canvasId, setCanvasId] = useState(0);
+  // Phones get PhoneMachine instead: no stage, no pinned height, nothing following the scroll
+  const phone = useMedia(PHONE);
 
   useEffect(() => {
     const q = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -75,6 +67,11 @@ export default function MachineStory() {
   // Hold a WebGL context only while the chapter is near the viewport.
   useEffect(() => {
     if (flat) return undefined;
+    // The hook is still false on the first render, so ask the browser itself
+    if (window.matchMedia(PHONE).matches) {
+      setLive(false);
+      return undefined;
+    }
     const near = new IntersectionObserver(([e]) => {
       if (e.isIntersecting) setLive(true);
       setAway(!e.isIntersecting);
@@ -83,46 +80,31 @@ export default function MachineStory() {
     const seen = new IntersectionObserver(([e]) => stage.current && stage.current.setRunning(e.isIntersecting));
     [near, far, seen].forEach((o) => o.observe(section.current));
     return () => [near, far, seen].forEach((o) => o.disconnect());
-  }, [flat]);
+  }, [flat, phone]);
 
   useEffect(() => {
-    if (flat) return undefined;
+    if (flat || window.matchMedia(PHONE).matches) return undefined;
+    const root = section.current;
     let gone = false;
     let built = null;
-    let phone = false;
     let patience = 0;
     let vh = 1;
     const widths = LABELS.map(() => 0);
-    const heights = PANELS.map(() => 0);
     const shown = LABELS.map(() => -1);
 
     const place = (s, points, w, h) => {
       if (!pin.current) return; // leaving the page: refs are already gone
-      const sheetHeight = sheet.current.offsetHeight;
-      const rise = ease(clamp01((s - 1.12) / 0.33));
       for (let i = 0; i < PANELS.length; i++) {
         const el = panels.current[i];
         const { from, to } = PANELS[i];
         const d = s < from ? s - from : s > to ? s - to : 0;
-        if (phone && i > 0) {
-          // Each text is a card that slides up over the one before it, so there is always one to read.
-          const t = i === 1 ? rise : ease(clamp01((d + 0.66) / 0.32));
-          const down = (1 - t) * (i === 1 ? sheetHeight : heights[i]);
-          el.style.opacity = t > 0 && d < 0.67 ? 1 : 0;
-          el.style.transform = `translate3d(0, ${down.toFixed(1)}px, 0)`;
-          el.style.clipPath = `inset(${t > 0 && t < 1 ? -24 : 0}px 0 ${down.toFixed(1)}px 0)`;
-        } else {
-          // The machine crosses the opening text on a phone: clear it before the camera arrives.
-          el.style.opacity = (phone ? fade(d, 0.16, 0.3) : fade(d)).toFixed(3);
-          el.style.transform = `translate3d(0, ${(-d * (phone ? 40 : 90)).toFixed(1)}px, 0)`;
-          el.style.clipPath = "none";
-        }
+        el.style.opacity = fade(d).toFixed(3);
+        el.style.transform = `translate3d(0, ${(-d * 90).toFixed(1)}px, 0)`;
         // A link that cannot be seen must not take focus
         if (el.dataset.hides) el.style.visibility = el.style.opacity > 0 ? "visible" : "hidden";
       }
       apart.current.style.opacity = fade(s, 0.16, 0.4).toFixed(3);
       apart.current.style.visibility = s > 0.4 ? "hidden" : "visible";
-      sheet.current.style.transform = `translate3d(0, ${((1 - rise) * sheetHeight).toFixed(1)}px, 0)`;
       if (!points) return;
 
       const frames = framesFor(w, h);
@@ -147,17 +129,17 @@ export default function MachineStory() {
         let from;
         let bend;
         if (slot === "side") {
-          const shift = byHand ? (phone ? 0.2 : 0.06) : 0; // the hand-opened machine sits further right
-          x = byHand ? Math.min((f[2] + shift) * w, w - widths[0] - 12) : f[2] * w + (phone ? 4 : 28);
-          y = p.y - (phone ? 26 : 44);
+          // The hand-opened machine sits further right
+          x = byHand ? Math.min((f[2] + 0.06) * w, w - widths[0] - 12) : f[2] * w + 28;
+          y = p.y - 44;
           from = x - 8;
-          bend = from - (phone ? 8 : 26);
+          bend = from - 26;
         } else {
           const left = slot[1] === "l";
           x = left ? f[0] * w : f[2] * w - width;
-          y = slot[0] === "t" ? f[1] * h - (phone ? 2 : 20) : f[3] * h + (!phone ? 22 : h > 760 ? -4 : 12);
+          y = slot[0] === "t" ? f[1] * h - 20 : f[3] * h + 22;
           from = left ? x + width + 8 : x - 8;
-          bend = left ? from + (phone ? 10 : 28) : from - (phone ? 10 : 28);
+          bend = left ? from + 28 : from - 28;
         }
         el.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) translateY(-50%)`;
         line.setAttribute(
@@ -181,14 +163,13 @@ export default function MachineStory() {
       }
     };
     const measure = () => {
-      if (!pin.current) return;
+      // No width: the phone layout has just hidden the pin, and this effect is about to be cleaned up
+      if (!pin.current?.clientWidth) return;
       const w = pin.current.clientWidth;
       vh = pin.current.clientHeight;
-      phone = w < 768;
-      const step = vh * (phone ? 0.6 : 0.52);
+      const step = vh * 0.52;
       section.current.dataset.step = step;
       section.current.style.height = `${step * (CLOSED + 0.35) + vh}px`;
-      panels.current.forEach((el, i) => (heights[i] = el.offsetHeight));
       labels.current.forEach((el, i) => (widths[i] = el.offsetWidth));
       if (built) built.resize(w, vh);
       onScroll();
@@ -247,8 +228,11 @@ export default function MachineStory() {
       window.removeEventListener("scroll", onScroll);
       stage.current = null;
       if (built) built.dispose();
+      // A turn to the phone layout must not be left with the pinned height
+      root.style.height = "";
+      delete root.dataset.step;
     };
-  }, [live, flat, reduced, canvasId]);
+  }, [live, flat, reduced, canvasId, phone]);
 
   const goTo = useCallback(
     (index) => {
@@ -263,19 +247,18 @@ export default function MachineStory() {
   };
 
   return (
-    <section ref={section} id="machine" className={`${css.root} ${flat ? css.flat : ""}`} aria-labelledby="machine-title">
+    <section ref={section} id="machine" className={`${css.root} ${flat ? css.flat : ""}`} aria-label={TITLE}>
       <noscript dangerouslySetInnerHTML={{ __html: NO_SCRIPT }} />
       <div ref={pin} className={css.pin}>
         {/* A released context cannot be used again, so each visit gets a new canvas. */}
         {live && !flat && <canvas key={`${reduced} ${canvasId}`} ref={canvas} className={css.canvas} aria-hidden="true" />}
-        <div className={css.place} data-opening={station < FIRST_LAYER ? "" : undefined}>
+        <div className={css.place}>
           <Loader on={!flat && !drawn && !away} />
         </div>
-        <div ref={sheet} className={css.sheet} aria-hidden="true" />
 
         <div ref={panel(0)} className={`${css.panel} ${css.opening}`}>
-          <h2 id="machine-title">Full stack, taken apart.</h2>
-          <p>A mechanical engineer&apos;s view of a product: five layers that have to mesh, from the screen down to the data.</p>
+          <h2>{TITLE}</h2>
+          <p>{INTRO}</p>
         </div>
 
         {LAYERS.map((layer, i) => (
@@ -316,7 +299,7 @@ export default function MachineStory() {
               }}
             />
           </div>
-          <nav className={css.parts} data-opening={station < FIRST_LAYER ? "" : undefined} aria-label="Layers of the machine">
+          <nav className={css.parts} aria-label="Layers of the machine">
             {LAYERS.map((layer, i) => (
               <button
                 key={layer.id}
@@ -351,6 +334,7 @@ export default function MachineStory() {
           ))}
         </div>
       </div>
+      <PhoneMachine />
     </section>
   );
 }

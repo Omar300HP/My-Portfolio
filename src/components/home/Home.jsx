@@ -1,10 +1,12 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import dynamic from "next/dynamic";
 import { Nunito } from "next/font/google";
 import Hero from "./room/Hero";
 import SiteHeader from "./closing/SiteHeader";
 import Closing from "./closing/Closing";
 import { NoLoaders } from "./loading/Loader";
+import { useMedia } from "@/hooks/useMedia";
+import { PHONE } from "@/lib/quality";
 import css from "./home.module.css";
 
 // Split from the main bundle, but still rendered on the server so every word is in the page source
@@ -14,26 +16,10 @@ const ProjectScenes = dynamic(() => import("@/components/home/projects/ProjectSc
 
 const rounded = Nunito({ subsets: ["latin"], display: "swap" });
 
-/** False on the server and on the first client render, so the two always agree. */
-function useMedia(query) {
-  const [match, setMatch] = useState(false);
-  useEffect(() => {
-    const list = window.matchMedia(query);
-    const update = () => setMatch(list.matches);
-    update();
-    list.addEventListener("change", update);
-    return () => list.removeEventListener("change", update);
-  }, [query]);
-  return match;
-}
-
 export default function Home() {
   const [night, setNight] = useState(false);
-  const [stickers, setStickers] = useState(null); // null: not yet, false: no WebGL to draw them with
   const reduced = useMedia("(prefers-reduced-motion: reduce)");
-  const phone = useMedia("(max-width: 760px)");
-
-  const onStickers = useCallback((next) => setStickers((now) => now || next), []);
+  const phone = useMedia(PHONE);
 
   const visit = useCallback(
     (id) => {
@@ -65,14 +51,12 @@ export default function Home() {
           phone={phone}
           font={rounded.style.fontFamily}
           onChapter={visit}
-          pictured={Boolean(stickers)}
-          onStickers={onStickers}
         />
         <DentalChapter />
         <MachineStory />
         <ProjectScenes />
       </main>
-      <Closing stickers={stickers} onChapter={visit} />
+      <Closing onChapter={visit} />
     </div>
   );
 }

@@ -91,6 +91,20 @@ void main() {
   float sdA = dot(uPlaneA.xyz, a) - uPlaneA.w;
   float sdB = dot(uPlaneB.xyz, b) - uPlaneB.w;
 
+  // Hidden once the plane has turned them into mesh.
+  // Travellers stay visible, so data keeps moving through the finished object.
+  float seenA = max(max(step(0.0005, t), runA), smoothstep(-0.004, 0.012, sdA));
+  float seenB = mix(1.0, max(runB, smoothstep(-0.004, 0.012, sdB)), step(0.999, t));
+  float seen = seenA * seenB;
+  if (seen < 0.01) {
+    // Out of the picture, before the costly part.
+    gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+    gl_PointSize = 0.0;
+    vColor = vec3(0.0);
+    vAlpha = 0.0;
+    return;
+  }
+
   vec3 p = mix(a, b, t);
   float flight = sin(t * 3.14159);
   float loose = mix(uLoose.x * smoothstep(0.02, 1.7, sdA), uLoose.y * smoothstep(0.02, 1.7, sdB), t);
@@ -121,12 +135,6 @@ void main() {
   float toneA = mix(aNorA.w, 1.25, runA), toneB = mix(aNorB.w, 1.25, runB);
   float tone = mix(toneA, toneB, t);
 
-  // Hidden once the plane has turned them into mesh.
-  // Travellers stay visible, so data keeps moving through the finished object.
-  float seenA = max(max(step(0.0005, t), runA), smoothstep(-0.004, 0.012, sdA));
-  float seenB = mix(1.0, max(runB, smoothstep(-0.004, 0.012, sdB)), step(0.999, t));
-  float seen = seenA * seenB;
-
   float edge = mix(exp(-abs(sdA) * 26.0), exp(-abs(sdB) * 26.0), step(0.5, t)) * (1.0 - flight);
 
   float shield = 0.0;
@@ -147,7 +155,7 @@ void main() {
   vAlpha = seen * back * mix(mix(mix(0.22, 1.0, k), mix(1.0, 0.42, k), light), 1.0, mix(runA, runB, t)) * (1.0 - 0.9 * shield);
 
   float s = (0.72 + 0.62 * aSeed.z * aSeed.z) * mix(0.82, 1.08, min(tone, 1.5) * 0.7) * (1.0 + edge * 0.7) * (1.0 + 2.2 * mix(runA, runB, t));
-  gl_PointSize = seen < 0.01 ? 0.0 : max(1.0, uSize * s * uDist / depth);
+  gl_PointSize = max(1.0, uSize * s * uDist / depth);
 }`;
 
 export const pointsFragment = /* glsl */ `
@@ -273,7 +281,8 @@ void main() {
 
 /* ---------- finished solid: a physical material that knows about the plane ---------- */
 
-export function patchSolid(material, u, { cap = true } = {}) {
+// `gloss` scales the roughness: a material without a clear coat needs a smoother paint to shine the same.
+export function patchSolid(material, u, { cap = true, gloss = 1 } = {}) {
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, u);
     shader.vertexShader = shader.vertexShader
@@ -319,7 +328,7 @@ export function patchSolid(material, u, { cap = true } = {}) {
           }
         }`
       )
-      .replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\nroughnessFactor = cut ? 0.5 : vMat.x;")
+      .replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\nroughnessFactor = cut ? 0.5 : vMat.x" + (gloss === 1 ? ";" : ` * ${gloss.toFixed(2)};`))
       .replace("#include <metalnessmap_fragment>", "#include <metalnessmap_fragment>\nmetalnessFactor = cut ? 0.0 : vMat.y;")
       .replace(
         "#include <normal_fragment_maps>",
@@ -345,7 +354,7 @@ export function patchSolid(material, u, { cap = true } = {}) {
         #include <opaque_fragment>`
       );
   };
-  material.customProgramCacheKey = () => `scan-solid-${cap}`;
+  material.customProgramCacheKey = () => `scan-solid-${cap}-${gloss}`;
   return material;
 }
 

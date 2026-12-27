@@ -24,6 +24,8 @@ export function createMarginLine({ scene, keep, reduced, invalidate }) {
     scene.add(o);
   }
   keep(beads);
+  // Given a colour from the start, so the shader that is compiled ahead is the one that gets used.
+  for (let i = 0; i < MAX_POINTS; i++) beads.setColorAt(i, new THREE.Color("#1f45c9"));
 
   const samples = new Float32Array(MAX_POINTS * SAMPLES * 3);
   const colours = { rest: new THREE.Color("#1f45c9"), hover: new THREE.Color("#3f68e6"), active: new THREE.Color("#f7a413") };
@@ -31,16 +33,29 @@ export function createMarginLine({ scene, keep, reduced, invalidate }) {
   let points = startPoints();
   let count = 0;
   let glide = null;
-  const sizes = new Float32Array(MAX_POINTS).fill(1);
+  let hover = -1;
+  const sizes = Array(MAX_POINTS).fill(1);
+  const sizeFor = (i) => (i === api.active ? 1.45 : i === api.hover ? 1.25 : 1);
+  // What the beads were last placed for, so they are only placed again when that changes.
+  const placed = { stale: true, handles: -1, active: -1, hover: -1 };
 
   const api = {
     matrix: new THREE.Matrix4(),
+    parts: [line, beads],
     samples,
     loupe: { on: false, x: 0, y: 0, size: 150, canvas: null, ground: "#1f45c9" },
     live: false,
     moving: false,
     active: -1,
-    hover: -1,
+    // The page only sets this, so a stage that is not drawing has to be told.
+    get hover() {
+      return hover;
+    },
+    set hover(i) {
+      if (i === hover) return;
+      hover = i;
+      invalidate();
+    },
     seen: [],
     onReport: null,
     get points() {
@@ -48,6 +63,10 @@ export function createMarginLine({ scene, keep, reduced, invalidate }) {
     },
     get count() {
       return count;
+    },
+    // A bead has been pointed at or let go, and has yet to grow or shrink.
+    get restless() {
+      return api.live && points.some((_, i) => sizes[i] !== sizeFor(i));
     },
     set(next, animate = false) {
       if (animate && !reduced && next.length === points.length) {
@@ -62,12 +81,12 @@ export function createMarginLine({ scene, keep, reduced, invalidate }) {
     },
     hide() {
       line.visible = beads.visible = false;
-      api.live = false;
+      api.live = api.moving = false;
     },
-    show(matrix, drawn, handles, live) {
+    show(matrix, drawn, handles, live, dt = 1 / 60) {
       api.matrix.copy(matrix);
       if (glide) {
-        glide.t = Math.min(1, glide.t + 0.09);
+        glide.t = Math.min(1, glide.t + dt * 5.4);
         const k = glide.t * glide.t * (3 - 2 * glide.t);
         const now = glide.from.map((p, i) => settle(p.map((v, j) => v + (glide.to[i][j] - v) * k), 6));
         redraw(now);
@@ -87,10 +106,19 @@ export function createMarginLine({ scene, keep, reduced, invalidate }) {
       api.moving = Boolean(glide);
       const shown = glide ? glide.now : points;
       beads.count = shown.length;
+      let stale = placed.stale || handles !== placed.handles || api.active !== placed.active || api.hover !== placed.hover;
+      const grow = reduced ? 1 : 1 - Math.exp(-21.4 * dt);
       for (let i = 0; i < shown.length; i++) {
-        const want = i === api.active ? 1.45 : i === api.hover ? 1.25 : 1;
-        sizes[i] += (want - sizes[i]) * (reduced ? 1 : 0.3);
+        const want = sizeFor(i);
+        if (sizes[i] === want) continue;
+        stale = true;
+        sizes[i] += (want - sizes[i]) * grow;
         if (Math.abs(want - sizes[i]) > 0.01) api.moving = true;
+        else sizes[i] = want;
+      }
+      if (!stale) return;
+      Object.assign(placed, { stale: false, handles, active: api.active, hover: api.hover });
+      for (let i = 0; i < shown.length; i++) {
         const s = 0.036 * sizes[i] * handles;
         m.makeScale(s, s, s).setPosition(shown[i][0], shown[i][1], shown[i][2]);
         beads.setMatrixAt(i, m);
@@ -118,6 +146,7 @@ export function createMarginLine({ scene, keep, reduced, invalidate }) {
 
   function redraw(list) {
     if (glide) glide.now = list;
+    placed.stale = true;
     count = trace(list, samples);
     cord(samples, count, RADIUS, arrays.position, arrays.normal);
     geo.attributes.position.needsUpdate = true;

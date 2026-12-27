@@ -50,7 +50,7 @@ async function finish(gl, programs, stopped) {
 
 // three.js writes a different shader for a mesh without normals, so each stand-in needs exactly the
 // attributes of the real thing. Get one wrong and that program is compiled again, on the spot, at first draw.
-const TOY = { position: 3, normal: 3, color: 3, aMat: 4 };
+const TOY = { position: 3, normal: 4, color: 4, aMat: 2 };
 const PLAIN = { position: 3, normal: 3, uv: 2 };
 const BARE = { position: 3 };
 

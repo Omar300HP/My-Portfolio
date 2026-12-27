@@ -8,11 +8,24 @@ export function createShared() {
   };
 }
 
+// A light that adds nothing to a pixel still costs its full share of the shading. By day that is every lamp, and
+// for the sun it is the whole room outside the window's patch. So each light is looked at before it is used, and
+// again after its shadow. If three.js words these chunks differently one day, nothing is replaced and all still works.
+const onlyLit = (code) => `if ( toyLit( directLight.color ) ) {\n${code}\n}`;
+const lightsBegin = THREE.ShaderChunk.lights_fragment_begin
+  .replace(/RE_Direct\s*\([^;]*\)\s*;/g, onlyLit)
+  .replace(/#if defined\( USE_SHADOWMAP \) && \( UNROLLED_LOOP_INDEX < NUM_SPOT_LIGHT_SHADOWS \)[\s\S]*?#endif/, onlyLit);
+// A lookup that picks its own mip level cannot be skipped: the compiler runs both sides of the branch instead.
+// Shadow maps have only the one level, so naming it changes nothing else.
+const shadowPars = THREE.ShaderChunk.shadowmap_pars_fragment
+  .replace(/texture\( shadowMap, (vec3\( shadowCoord\.xy \+ .*?, shadowCoord\.z \)) \)/g, "textureLod( shadowMap, $1, 0.0 )");
+
 /**
  * Painted toy finish. One standard material that reads roughness, metalness and glow per vertex,
  * adds cheap occlusion against the floor and the two walls, and can clip at a height (3D printer).
+ * lite leaves out the mottled paint, which is two rounds of 3D noise for every pixel.
  */
-export function createToyMaterial(shared, { clip = false } = {}) {
+export function createToyMaterial(shared, { clip = false, lite = false } = {}) {
   const material = new THREE.MeshStandardMaterial({
     vertexColors: true,
     roughness: 1,
@@ -21,7 +34,7 @@ export function createToyMaterial(shared, { clip = false } = {}) {
   });
   const own = { uHi: { value: 0 }, uClip: { value: 100 } };
   material.userData.own = own;
-  material.defines = { ...material.defines, ...(clip ? { TOY_CLIP: "" } : {}) };
+  material.defines = { ...material.defines, ...(clip ? { TOY_CLIP: "" } : {}), ...(lite ? { TOY_LITE: "" } : {}) };
 
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, shared, own);
@@ -29,22 +42,23 @@ export function createToyMaterial(shared, { clip = false } = {}) {
       .replace(
         "#include <common>",
         `#include <common>
-        attribute vec4 aMat;
+        attribute vec2 aMat;
         flat varying vec4 vMat;
         varying vec3 vWp;
         varying vec3 vWn;`
       )
       .replace(
         "#include <color_vertex>",
-        `#include <color_vertex>
+        // Colours arrive as they are written, and light adds up only once they are linear
+        `vColor = vec4(mix(color.rgb * 0.0773993808, pow(color.rgb * 0.9478672986 + 0.0521327014, vec3(2.4)), step(0.04045, color.rgb)), 1.0);
         #ifdef USE_INSTANCING_COLOR
-          if (aMat.w > -1.5) vColor.rgb = color.rgb;
+          if (aMat.y < -1.5) vColor.rgb *= instanceColor.rgb;
         #endif`
       )
       .replace(
         "#include <project_vertex>",
         `#include <project_vertex>
-        vMat = aMat;
+        vMat = vec4(color.a, mod(aMat.x, 256.0) / 255.0, floor(aMat.x / 256.0) / 1000.0, aMat.y);
         mat4 toWorld = modelMatrix;
         #ifdef USE_INSTANCING
           toWorld = modelMatrix * instanceMatrix;
@@ -63,6 +77,7 @@ export function createToyMaterial(shared, { clip = false } = {}) {
         uniform float uNight;
         uniform float uHi;
         uniform float uClip;
+        bool toyLit(const in vec3 c) { return max(c.r, max(c.g, c.b)) > 1e-5; }
         float toyHash(vec3 p) {
           p = fract(p * 0.3183099 + 0.1);
           p *= 17.0;
@@ -84,7 +99,11 @@ export function createToyMaterial(shared, { clip = false } = {}) {
         #ifdef TOY_CLIP
           if (vWp.y > uClip) discard;
         #endif
-        float mottle = toyNoise(vWp * 3.5) * 0.6 + toyNoise(vWp * 11.0) * 0.4;
+        #ifdef TOY_LITE
+          float mottle = 0.5;
+        #else
+          float mottle = toyNoise(vWp * 3.5) * 0.6 + toyNoise(vWp * 11.0) * 0.4;
+        #endif
         diffuseColor.rgb *= 0.95 + 0.1 * mottle;
         if (abs(vMat.w + 1.0) < 0.5) {
           float layer = vWp.y * 21.0;
@@ -131,9 +150,11 @@ export function createToyMaterial(shared, { clip = false } = {}) {
         reflectedLight.indirectDiffuse *= ao;
         reflectedLight.indirectSpecular *= ao;
         reflectedLight.directDiffuse *= mix(1.0, ao, 0.35);`
-      );
+      )
+      .replace("#include <shadowmap_pars_fragment>", shadowPars)
+      .replace("#include <lights_fragment_begin>", lightsBegin);
   };
-  material.customProgramCacheKey = () => (clip ? "toy-clip" : "toy");
+  material.customProgramCacheKey = () => `toy${clip ? "-clip" : ""}${lite ? "-lite" : ""}`;
   return material;
 }
 

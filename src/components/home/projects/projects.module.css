@@ -20,6 +20,18 @@
   clip-path: inset(50%);
 }
 
+/* The phone deck's parts. On wider screens the wrappers make no box, so the layout is as if they were not there. */
+.head,
+.deck {
+  display: contents;
+}
+.count,
+.shot,
+.toggle,
+.dots {
+  display: none;
+}
+
 .stage {
   position: sticky;
   z-index: 1;
@@ -304,4 +316,197 @@
 }
 .root[data-gl="off"] .slot {
   display: none;
+}
+
+/* Phones: one calm sand field, and the projects as cards to swipe through */
+@media (max-width: 767px) {
+  .root {
+    --card: min(84vw, 420px);
+    padding: 28px 0 32px;
+    background: #ecd5a8;
+    color: var(--ink, #1b2150);
+  }
+  .root .stage {
+    display: none;
+  }
+  .head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 0 calc((100% - var(--card)) / 2) 14px;
+  }
+  .root .head h2 {
+    position: static;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    clip-path: none;
+    font-size: clamp(38px, 12vw, 52px);
+    font-weight: 900;
+    line-height: 1;
+    letter-spacing: -0.045em;
+  }
+  .count {
+    display: block;
+    font-size: 16px;
+    font-weight: 900;
+    white-space: nowrap;
+  }
+
+  /* Sideways only: an up or down swipe on a card goes to the page */
+  .root .deck {
+    position: relative;
+    display: flex;
+    gap: 12px;
+    overflow-x: auto;
+    overflow-y: hidden;
+    padding: 4px calc((100% - var(--card)) / 2) 12px;
+    scroll-snap-type: x mandatory;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+  }
+  .root .deck::-webkit-scrollbar {
+    display: none;
+  }
+  .root .deck:focus-visible {
+    outline: 3px solid var(--ink, #1b2150);
+    outline-offset: -3px;
+  }
+
+  .root .deck .scene[data-scene] {
+    position: relative;
+    display: flex;
+    flex: 0 0 var(--card);
+    min-width: 0;
+    height: auto;
+    padding: 0;
+    border-radius: 28px;
+    box-shadow: 0 6px 0 rgb(27 33 80 / 0.2);
+    scroll-snap-align: center;
+    scroll-margin-top: 16px;
+  }
+  .root .deck .scene:focus-visible {
+    outline: 3px solid var(--ink, #1b2150);
+    outline-offset: -6px;
+  }
+  .root .deck .frame {
+    position: relative;
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    align-items: stretch;
+    min-width: 0;
+    height: auto;
+    min-height: 0;
+    gap: 6px;
+    padding: 14px 18px 22px;
+  }
+  .root .deck .slot {
+    display: none;
+  }
+  .shot {
+    display: block;
+    align-self: center;
+    width: min(60vw, 300px);
+    width: min(60vw, 34svh, 300px);
+    aspect-ratio: 1;
+  }
+  .root .deck .copy {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .root .deck .scene h3 {
+    font-size: clamp(28px, 7.6vw, 38px);
+    line-height: 1.02;
+  }
+  .root .deck .kind {
+    margin-top: 6px !important;
+    font-size: 15px;
+  }
+  .root .deck .line {
+    margin-top: 10px !important;
+    max-width: none;
+    font-size: 16px;
+    line-height: 1.38;
+  }
+  .root .deck .detail {
+    margin-top: 10px !important;
+    max-width: none;
+    font-size: 15px;
+  }
+  .root .deck .scene[data-fold="shut"] .detail {
+    display: none;
+  }
+  .root .deck .scene[data-fold] .toggle {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    margin-top: 10px;
+    padding: 0 18px;
+    border: 2px solid currentColor;
+    border-radius: 999px;
+    font-size: 15px;
+    font-weight: 900;
+  }
+  .root .deck .stack {
+    margin-top: 10px !important;
+    max-width: none;
+    font-size: 14px;
+    line-height: 1.4;
+  }
+
+  /* The pill sits at the foot of its card, however long the words above are */
+  .root .deck .action {
+    justify-content: center;
+    align-self: stretch;
+    min-height: 52px;
+    margin-top: auto;
+    padding: 0 20px;
+    border-radius: 26px;
+    font-size: 18px;
+    text-align: center;
+  }
+  .root .deck .stack:not(:last-child) {
+    padding-bottom: 16px;
+  }
+  .root .deck .across {
+    order: 1;
+    align-self: stretch;
+    margin-top: auto !important;
+    padding-top: 16px;
+  }
+  .root .deck .across a {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 52px;
+    padding: 0 20px;
+    border-radius: 26px;
+    background: var(--on);
+    color: var(--ground);
+    text-align: center;
+    text-decoration-line: none;
+  }
+
+  .dots {
+    display: flex;
+    justify-content: center;
+    gap: 12px;
+    padding-top: 8px;
+  }
+  .dots span {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--ink, #1b2150);
+    opacity: 0.3;
+    transition: opacity 0.2s, transform 0.2s;
+  }
+  .dots span[data-on] {
+    opacity: 1;
+    transform: scale(1.4);
+  }
 }

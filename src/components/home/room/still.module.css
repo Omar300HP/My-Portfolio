@@ -12,7 +12,7 @@
 .narrow.narrow {
   display: none;
 }
-@media (max-width: 760px) {
+@media (max-width: 767px) {
   .wide.wide {
     display: none;
   }
