@@ -1,0 +1,67 @@
+/* Sits in the frame that also aims the camera, so both always have the same place and size */
+.still.still {
+  overflow: visible;
+  visibility: visible;
+}
+/* It goes once the room has faded in over it, so nothing shows behind when the room turns */
+.still[data-hidden="true"] {
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.25s 0.55s, visibility 0s 0.8s;
+}
+.narrow.narrow {
+  display: none;
+}
+@media (max-width: 760px) {
+  .wide.wide {
+    display: none;
+  }
+  .narrow.narrow {
+    display: block;
+  }
+}
+
+.still svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.still path {
+  transition: fill 0.7s ease;
+}
+.shade { stop-color: #a03c00; }
+.under { fill: #0a35ad; }
+.trim { fill: #e9e2d5; }
+.trimSide { fill: #d8cdba; }
+.wood { fill: #dca25f; }
+.wall { fill: #5878d8; }
+.wallSide { fill: #3a5fc6; }
+.panel { fill: #1d43bd; }
+.sky { fill: #f8d58d; }
+.frame { fill: #dba65f; }
+.rug { fill: #df5a3c; }
+.dark { fill: #1c2350; }
+
+.still[data-night="true"] .shade { stop-color: #060b33; }
+.still[data-night="true"] .under { fill: #0b1c7c; }
+.still[data-night="true"] .trim { fill: #a3969c; }
+.still[data-night="true"] .trimSide { fill: #85798a; }
+.still[data-night="true"] .wood { fill: #a4603a; }
+.still[data-night="true"] .wall { fill: #2f3fa6; }
+.still[data-night="true"] .wallSide { fill: #21309a; }
+.still[data-night="true"] .panel { fill: #16298c; }
+.still[data-night="true"] .sky { fill: #1c2a78; }
+.still[data-night="true"] .frame { fill: #b8743f; }
+.still[data-night="true"] .rug { fill: #a93a28; }
+
+/* The room itself */
+.room {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transition: opacity 0.55s ease;
+}
+.room[data-shown="true"] {
+  opacity: 1;
+}

@@ -1,0 +1,307 @@
+.root {
+  --pad: clamp(20px, 2.8vw, 44px);
+  position: relative;
+  isolation: isolate;
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+.root :where(*) {
+  box-sizing: border-box;
+}
+.root :where(h2, h3, p) {
+  margin: 0;
+}
+.hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.stage {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  height: 100vh;
+  margin-bottom: -100vh;
+  pointer-events: none;
+}
+.stage canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.root[data-gl="off"] .stage {
+  display: none;
+}
+
+/* One flat colour field each */
+.scene {
+  --on: var(--cream, #fff1d8);
+  --key: var(--marigold, #f9a91c);
+  height: 150vh;
+  color: var(--on);
+  background: var(--ground);
+}
+.scene[data-brief] {
+  height: 125vh;
+}
+.scene[data-scene="army-clash"] {
+  --ground: #b5d0ff;
+  --on: var(--ink, #1b2150);
+  --key: #8f1d0b;
+  height: 240vh;
+}
+.scene[data-scene="hudur"] {
+  --ground: var(--night, #18278a);
+}
+.scene[data-scene="receipt-digitizer"] {
+  --ground: var(--marigold, #f9a91c);
+  --on: var(--ink, #1b2150);
+  --key: var(--ink, #1b2150);
+}
+.scene[data-scene="case-cloud"] {
+  --ground: var(--tomato, #c52f17);
+  --key: #ffebc0;
+}
+.scene[data-scene="wodooh"] {
+  --ground: var(--cream, #fff1d8);
+  --on: var(--ink, #1b2150);
+  --key: var(--tomato, #c52f17);
+}
+.scene[data-scene="quran-competition"] {
+  --ground: #146b45;
+  --key: #ffd98a;
+}
+
+.frame {
+  position: sticky;
+  z-index: 2;
+  top: 0;
+  height: 100vh;
+  min-height: 560px;
+  display: grid;
+  grid-template-columns: minmax(0, 43fr) minmax(0, 57fr);
+  align-items: center;
+  gap: 0 4vw;
+  padding: 44px var(--pad) 0;
+}
+.scene[data-side="right"] .frame {
+  grid-template-columns: minmax(0, 54fr) minmax(0, 46fr);
+}
+.scene[data-side="right"] .slot {
+  order: -1;
+}
+.slot {
+  position: relative;
+  width: 100%;
+  height: 80vh;
+}
+.scene[data-brief] .slot {
+  height: 68vh;
+}
+
+.scene h3 {
+  font-size: clamp(46px, 5.8vw, 100px);
+  font-weight: 900;
+  line-height: 0.96;
+  letter-spacing: -0.035em;
+  text-wrap: balance;
+}
+.scene[data-scene="quran-competition"] h3 {
+  font-size: clamp(42px, 4.9vw, 84px);
+}
+.kind {
+  margin-top: 14px !important;
+  font-size: 18px;
+  font-weight: 800;
+  color: var(--key);
+}
+.line {
+  margin-top: 22px !important;
+  max-width: 26em;
+  font-size: clamp(20px, 1.65vw, 26px);
+  font-weight: 800;
+  line-height: 1.34;
+  text-wrap: pretty;
+}
+.detail {
+  margin-top: 16px !important;
+  max-width: 34em;
+  text-wrap: pretty;
+}
+.stack {
+  margin-top: 16px !important;
+  max-width: 34em;
+  font-weight: 700;
+  text-wrap: pretty;
+}
+.scene .action {
+  display: inline-flex;
+  align-items: center;
+  min-height: 50px;
+  margin-top: 22px;
+  padding: 0 24px;
+  border-radius: 25px;
+  background: var(--on);
+  color: var(--ground);
+  font-weight: 800;
+  text-decoration-line: none;
+}
+.scene .action:hover {
+  background: var(--key);
+  color: var(--ground);
+}
+.scene .play {
+  min-height: 68px;
+  padding: 0 38px;
+  border-radius: 34px;
+  background: var(--tomato, #c52f17);
+  color: var(--cream, #fff1d8);
+  font-size: 24px;
+  font-weight: 900;
+  box-shadow: 0 7px 0 #8f1d0b;
+  transition: transform 0.12s, box-shadow 0.12s;
+}
+.scene .play:hover {
+  background: #b32912;
+  color: var(--cream, #fff1d8);
+  transform: translateY(2px);
+  box-shadow: 0 5px 0 #8f1d0b;
+}
+.scene .play:active {
+  transform: translateY(7px);
+  box-shadow: 0 0 0 #8f1d0b;
+}
+
+/* The battlefield is the widest thing here, so it takes the whole width with the words above it. */
+@media (min-width: 820px) {
+  .scene[data-scene="army-clash"] .frame {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    align-items: stretch;
+    gap: 10px;
+    padding: 76px var(--pad) 34px;
+  }
+  .scene[data-scene="army-clash"] .copy {
+    display: grid;
+    grid-template-columns: minmax(0, 46fr) minmax(0, 54fr);
+    grid-template-rows: auto auto auto 1fr;
+    column-gap: 4vw;
+  }
+  .scene[data-scene="army-clash"] .copy > :not(h3, .kind, .play) {
+    grid-column: 2;
+  }
+  .scene[data-scene="army-clash"] .line {
+    grid-row: 1;
+    margin-top: 0 !important;
+  }
+  .scene[data-scene="army-clash"] .kind {
+    grid-row: 2;
+    grid-column: 1;
+  }
+  .scene[data-scene="army-clash"] .detail {
+    grid-row: 2 / span 2;
+  }
+  .scene[data-scene="army-clash"] .stack {
+    grid-row: 4;
+  }
+  .scene[data-scene="army-clash"] .play {
+    grid-row: 3 / span 2;
+    grid-column: 1;
+    justify-self: start;
+    align-self: start;
+  }
+  .scene[data-scene="army-clash"] .slot {
+    height: auto;
+    min-height: 0;
+  }
+}
+
+.scene a:not(.action) {
+  color: inherit;
+  font-weight: 800;
+  text-decoration-line: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 0.22em;
+}
+.scene a:not(.action):hover {
+  color: var(--key);
+}
+.scene :focus-visible {
+  outline: 3px solid var(--on);
+  outline-offset: 4px;
+}
+
+@media (min-width: 820px) and (max-width: 1180px) {
+  .root {
+    font-size: 16px;
+  }
+}
+
+@media (max-width: 819px) {
+  .scene,
+  .scene[data-scene],
+  .scene[data-brief] {
+    height: auto;
+    padding: 9vh 0 11vh;
+  }
+  .frame,
+  .scene[data-side="right"] .frame {
+    position: relative;
+    height: auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 24px;
+    padding-top: 0;
+  }
+  .slot,
+  .scene[data-brief] .slot {
+    order: -1;
+    height: 54vh;
+    height: 54svh;
+  }
+  .scene[data-scene="army-clash"] .slot {
+    height: 36svh;
+  }
+  .scene[data-brief] .slot {
+    height: 46svh;
+  }
+  .scene h3 {
+    font-size: clamp(40px, 12vw, 76px);
+  }
+  .scene[data-scene="quran-competition"] h3 {
+    font-size: clamp(36px, 10.4vw, 66px);
+  }
+}
+
+.root[data-still] .scene,
+.root[data-still] .scene[data-scene="army-clash"] {
+  height: auto;
+}
+.root[data-still] .frame {
+  position: relative;
+}
+
+.root[data-gl="off"] .scene,
+.root[data-gl="off"] .scene[data-scene="army-clash"] {
+  height: auto;
+  padding: 11vh 0;
+}
+.root[data-gl="off"] .frame {
+  position: relative;
+  display: block;
+  height: auto;
+  min-height: 0;
+}
+.root[data-gl="off"] .copy {
+  max-width: 900px;
+}
+.root[data-gl="off"] .slot {
+  display: none;
+}

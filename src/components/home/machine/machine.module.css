@@ -1,0 +1,543 @@
+.root {
+  --edge: clamp(20px, 3.4vw, 56px);
+  position: relative;
+  /* The same height the script sets later, so nothing below jumps */
+  height: 482.2vh;
+  height: 482.2svh;
+  background: var(--cream, #fff1d8);
+  color: var(--ink, #1b2150);
+  font-weight: 600;
+  font-size: 17px;
+  line-height: 1.45;
+  -webkit-font-smoothing: antialiased;
+}
+.root *,
+.root *::before {
+  box-sizing: border-box;
+}
+.root :is(h2, h3, p, ul) {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.root :is(h2, h3) {
+  font-weight: 900;
+  letter-spacing: -0.035em;
+  line-height: 0.95;
+  text-wrap: balance;
+}
+.root :is(a, button, input):focus-visible {
+  outline: 3px solid var(--ink, #1b2150);
+  outline-offset: 3px;
+}
+
+.pin {
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  height: 100svh;
+  overflow: hidden;
+}
+.canvas,
+.overlay {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.canvas {
+  opacity: 0;
+  transition: opacity 0.4s ease;
+}
+.canvas[data-ready] {
+  opacity: 1;
+}
+
+/* Where the machine stands, roughly as in layout.js, for the loader */
+.place {
+  --load-ground: var(--cream, #fff1d8);
+  --load-ink: var(--ink, #1b2150);
+  position: absolute;
+  left: 46%;
+  right: 1.5%;
+  top: 12%;
+  bottom: 8%;
+  pointer-events: none;
+}
+
+/* Text panels share the left column and cross-fade */
+.panel {
+  position: absolute;
+  left: var(--edge);
+  top: 84px;
+  bottom: 116px;
+  width: calc(46% - var(--edge));
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  pointer-events: none;
+}
+.panel:not(.opening) {
+  opacity: 0;
+}
+.opening {
+  bottom: 210px;
+}
+.opening h2 {
+  font-size: min(7.4vw, 13vh);
+}
+.opening p {
+  margin-top: 26px;
+  max-width: 25em;
+  font-size: 21px;
+  line-height: 1.4;
+}
+.layer h3 {
+  font-size: min(9.4vw, 16.5vh);
+  line-height: 0.86;
+  margin-left: -0.03em;
+}
+.layer h3[data-size="2"] {
+  font-size: min(18vw, 31vh);
+}
+.layer h3[data-size="3"] {
+  font-size: min(16vw, 27vh);
+}
+.layer h3[data-size="4"] {
+  font-size: min(14vw, 24vh);
+}
+.line {
+  margin-top: 26px !important;
+  max-width: 26em;
+  font-size: 22px;
+  font-weight: 800;
+  line-height: 1.35;
+}
+.line mark {
+  background: var(--ink, #1b2150);
+  color: var(--cream, #fff1d8);
+  padding: 0.02em 0.4em 0.08em;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+.proof {
+  margin-top: 24px !important;
+  display: grid;
+  gap: 14px;
+  max-width: 34em;
+}
+.proof :is(strong, span) {
+  display: block;
+}
+.proof strong {
+  font-weight: 900;
+  font-size: 19px;
+  letter-spacing: -0.01em;
+}
+.proof span {
+  font-size: 17px;
+  line-height: 1.4;
+}
+.closing h3 {
+  font-size: min(7.4vw, 13vh);
+}
+.closing a {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  min-height: 56px;
+  margin-top: 34px;
+  padding: 0 30px;
+  border-radius: 999px;
+  background: var(--tomato, #c52f17);
+  color: #fff8ea;
+  font-size: 19px;
+  font-weight: 800;
+  text-decoration: none;
+  pointer-events: auto;
+}
+.closing a:hover {
+  background: #a92510;
+}
+
+/* Controls */
+.controls {
+  position: absolute;
+  left: var(--edge);
+  bottom: 30px;
+  display: grid;
+  gap: 16px;
+  justify-items: start;
+}
+.apart {
+  width: 420px;
+}
+.apart label {
+  font-weight: 800;
+  font-size: 18px;
+}
+.apart input {
+  display: block;
+  appearance: none;
+  width: 100%;
+  height: 46px;
+  margin: 0;
+  border-radius: 999px;
+  background: transparent;
+  cursor: grab;
+  touch-action: pan-y;
+}
+.apart input:active {
+  cursor: grabbing;
+}
+.apart input::-webkit-slider-runnable-track {
+  height: 10px;
+  border-radius: 5px;
+  background: var(--ink, #1b2150);
+}
+.apart input::-moz-range-track {
+  height: 10px;
+  border-radius: 5px;
+  background: var(--ink, #1b2150);
+}
+.apart input::-webkit-slider-thumb {
+  appearance: none;
+  width: 40px;
+  height: 40px;
+  margin-top: -15px;
+  border: 5px solid var(--ink, #1b2150);
+  border-radius: 50%;
+  background: #e2361f;
+}
+.apart input::-moz-range-thumb {
+  box-sizing: border-box;
+  width: 40px;
+  height: 40px;
+  border: 5px solid var(--ink, #1b2150);
+  border-radius: 50%;
+  background: #e2361f;
+}
+.apart input:focus-visible {
+  outline: none;
+}
+.apart input:focus-visible::-webkit-slider-thumb {
+  box-shadow: 0 0 0 4px var(--cream, #fff1d8), 0 0 0 7px var(--ink, #1b2150);
+}
+.apart input:focus-visible::-moz-range-thumb {
+  box-shadow: 0 0 0 4px var(--cream, #fff1d8), 0 0 0 7px var(--ink, #1b2150);
+}
+.parts {
+  display: flex;
+  gap: 2px;
+  padding: 5px;
+  border-radius: 999px;
+  background: var(--marigold, #f9a91c);
+}
+.parts button {
+  min-height: 44px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 16px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: background-color 0.2s, color 0.2s;
+}
+.parts button:hover {
+  background: rgba(255, 248, 234, 0.55);
+}
+.parts button[aria-current] {
+  background: var(--ink, #1b2150);
+  color: var(--cream, #fff1d8);
+}
+
+/* Leader lines */
+.overlay svg {
+  position: absolute;
+  inset: 0;
+}
+.overlay polyline {
+  stroke: var(--ink, #1b2150);
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.overlay circle {
+  fill: var(--ink, #1b2150);
+  stroke: #fff8ea;
+  stroke-width: 2.5;
+}
+.label,
+.labelBig {
+  position: absolute;
+  top: 0;
+  left: 0;
+  white-space: nowrap;
+  font-weight: 800;
+  font-size: 18px;
+  line-height: 1.2;
+}
+.labelBig {
+  font-size: 26px;
+  font-weight: 900;
+  letter-spacing: -0.02em;
+}
+.sheet {
+  display: none;
+}
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@media (max-width: 1199px) {
+  .root {
+    font-size: 16px;
+  }
+  .panel {
+    top: 72px;
+    bottom: 146px;
+  }
+  .opening {
+    bottom: 236px;
+  }
+  .opening p,
+  .line {
+    font-size: 18px;
+  }
+  .opening p,
+  .line,
+  .proof {
+    margin-top: 18px !important;
+  }
+  .proof {
+    gap: 9px;
+  }
+  .proof strong {
+    font-size: 17px;
+  }
+  .proof span {
+    font-size: 15.5px;
+    line-height: 1.36;
+  }
+  .controls {
+    bottom: 78px;
+    gap: 8px;
+  }
+  .apart {
+    width: 370px;
+  }
+  .parts button {
+    padding: 0 14px;
+    font-size: 15px;
+  }
+  .label {
+    font-size: 16px;
+  }
+  .labelBig {
+    font-size: 21px;
+  }
+}
+
+/* Phone: the machine above, a coloured sheet with the text below it */
+@media (max-width: 767px) {
+  .root {
+    height: 541svh;
+  }
+  .panel {
+    left: 0;
+    right: 0;
+    width: auto;
+    padding: 1.6svh var(--edge) 0;
+    top: 43.5svh;
+    bottom: 136px;
+    justify-content: flex-start;
+  }
+  .place {
+    left: 5%;
+    right: 5%;
+    top: 11%;
+    bottom: 58%;
+  }
+  .place[data-opening] {
+    top: 40%;
+    bottom: 28%;
+  }
+  .panel:not(.opening) {
+    background: var(--marigold, #f9a91c);
+    box-shadow: 0 -6px 18px rgba(122, 60, 12, 0.28);
+    clip-path: inset(0);
+  }
+  .opening {
+    padding-top: 0;
+    top: 88px;
+    bottom: auto;
+  }
+  .opening h2 {
+    font-size: min(12.6vw, 6.6svh);
+  }
+  .opening p {
+    margin-top: 12px !important;
+    font-size: 16px;
+    line-height: 1.35;
+  }
+  .closing {
+    justify-content: center;
+  }
+  .closing h3 {
+    font-size: min(12.6vw, 6.6svh);
+  }
+  .closing a {
+    margin-top: 20px;
+    min-height: 52px;
+  }
+  .sheet {
+    display: block;
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 43.5svh;
+    bottom: 0;
+    background: var(--marigold, #f9a91c);
+    transform: translateY(101%);
+  }
+  .layer h3,
+  .layer h3[data-size] {
+    font-size: min(17vw, 7.8svh);
+    line-height: 0.95;
+  }
+  .line {
+    margin-top: 6px !important;
+    font-size: 16.5px;
+    line-height: 1.32;
+  }
+  .proof {
+    margin-top: 10px !important;
+    gap: 6px;
+  }
+  .proof strong {
+    font-size: 15.5px;
+    line-height: 1.3;
+  }
+  .proof span {
+    font-size: 14.5px;
+    line-height: 1.3;
+  }
+  .controls {
+    left: 12px;
+    right: 12px;
+    bottom: 76px;
+    gap: 0;
+    justify-items: stretch;
+  }
+  .apart {
+    width: auto;
+    padding: 0 8px;
+  }
+  .apart label {
+    font-size: 16px;
+    line-height: 1.2;
+  }
+  .parts {
+    background: #fff8ea;
+    padding: 4px;
+  }
+  .parts[data-opening] {
+    background: var(--marigold, #f9a91c);
+  }
+  .parts button {
+    flex: 1 1 auto;
+    padding: 0 6px;
+    font-size: 15px;
+  }
+  .label {
+    font-size: 14.5px;
+  }
+  .labelBig {
+    font-size: 20px;
+  }
+}
+
+/* Phones with the browser bars showing */
+@media (max-width: 767px) and (max-height: 760px) {
+  .opening p {
+    font-size: 15px;
+  }
+  .panel:is(.layer, .closing) {
+    top: 38.5svh;
+  }
+  .sheet {
+    top: 38.5svh;
+  }
+  /* Name and text share a line, so three proofs fit above the buttons */
+  .proof {
+    margin-top: 7px !important;
+    gap: 4px;
+  }
+  .proof li {
+    font-size: 13.5px;
+    line-height: 1.27;
+  }
+  .proof :is(strong, span) {
+    display: inline;
+    font-size: inherit;
+    line-height: inherit;
+  }
+  .proof strong {
+    margin-right: 0.4em;
+  }
+  .line {
+    font-size: 15px;
+  }
+}
+
+/* No WebGL: the same text as a plain grid */
+.flat {
+  height: auto !important;
+}
+.flat .pin {
+  position: static;
+  height: auto;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr));
+  gap: 72px 56px;
+  padding: 96px var(--edge);
+}
+.flat .panel {
+  background: none;
+  box-shadow: none;
+  padding: 0;
+  clip-path: none !important;
+  position: static;
+  width: auto;
+  justify-content: flex-start;
+  opacity: 1 !important;
+  transform: none !important;
+  visibility: visible !important;
+}
+.flat .opening {
+  grid-column: 1 / -1;
+}
+.flat .layer h3,
+.flat .layer h3[data-size] {
+  font-size: clamp(56px, 6vw, 84px);
+  line-height: 0.95;
+}
+.flat :is(.place, .sheet, .controls, .overlay, .closing) {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .canvas,
+  .parts button {
+    transition: none;
+  }
+}

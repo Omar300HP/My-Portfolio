@@ -1,94 +1,125 @@
-import { useEffect, useMemo, useRef } from "react";
+import { Component, useEffect, useMemo, useRef, useState } from "react";
 import { Canvas, useFrame } from "@react-three/fiber";
 import * as THREE from "three";
-import { TYPE_NAMES } from "@/lib/army-clash";
-import { buildUnitGeometries } from "./geometries";
-import { ARMY_COLORS, UNIT_CAP, formatClock } from "./ui-data";
+import Battlefield, { HORIZON } from "./Battlefield";
+import { Dust, Figures } from "./figures";
+import { buildArrow } from "./scenery";
+import { formatClock } from "./ui-data";
 
 const SIM_STEP = 1 / 30;
-const DEATH_ANIM = 0.9;
 const ARROW_CAP = 260;
+const ARMIES = ["A", "B"];
 
-// The live 3D battle: instanced silhouettes over a gridded field, a camera
+// Phones and small machines get lighter models, a smaller shadow map and fewer pixels.
+function pickQuality() {
+  const small =
+    window.matchMedia("(pointer: coarse)").matches ||
+    Math.min(window.innerWidth, window.innerHeight) < 600 ||
+    (navigator.hardwareConcurrency || 8) <= 4;
+  return small ? { detail: 0.62, shadow: 2048, dpr: 1.5 } : { detail: 1, shadow: 4096, dpr: 1.8 };
+}
+
+// Asked before mounting the Canvas, so a browser without WebGL gets words, not a crash
+function hasWebGL() {
+  try {
+    const gl = document.createElement("canvas").getContext("webgl2");
+    gl?.getExtension("WEBGL_lose_context")?.loseContext();
+    return Boolean(gl);
+  } catch {
+    return false;
+  }
+}
+
+class CanvasBoundary extends Component {
+  state = { failed: false };
+
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+
+  componentDidCatch() {
+    this.props.onError();
+  }
+
+  render() {
+    return this.state.failed ? null : this.props.children;
+  }
+}
+
+// The live 3D battle: instanced toy soldiers on a painted battlefield, a camera
 // director keyed to the simulation's phases, and direct-DOM HUD updates.
 // Everything mutable rides on `game`; React re-renders play no part per frame.
-export default function BattleCanvas({ game, bridge }) {
+// onStatus hears "ready" once the first frame is drawn, or "failed" if none will be.
+export default function BattleCanvas({ game, bridge, onStatus }) {
+  // Decided after mount: the server knows nothing about the device
+  const [quality, setQuality] = useState(null);
+  useEffect(() => {
+    if (hasWebGL()) setQuality(pickQuality());
+    else onStatus("failed");
+  }, [onStatus]);
+  if (!quality) return null;
   return (
-    <Canvas
-      camera={{ fov: 42, near: 0.1, far: 500, position: [46, 30, 0] }}
-      gl={{ antialias: true, powerPreference: "high-performance" }}
-      dpr={[1, 1.8]}
-      style={{ position: "absolute", inset: 0 }}
-    >
-      <color attach="background" args={["#0a0c11"]} />
-      <fog attach="fog" args={["#0a0c11", 90, 210]} />
-      <hemisphereLight args={["#9fb4c8", "#0a0c11", 0.85]} />
-      <directionalLight position={[40, 70, 20]} intensity={1.25} />
-      <Battlefield />
-      <Units game={game} bridge={bridge} />
-    </Canvas>
-  );
-}
-
-function Battlefield() {
-  return (
-    <>
-      <mesh rotation-x={-Math.PI / 2} position-y={-0.02}>
-        <planeGeometry args={[500, 500]} />
-        <meshStandardMaterial color="#0c0f15" roughness={0.95} />
-      </mesh>
-      <gridHelper
-        args={[320, 160, "#39404e", "#1c212c"]}
-        ref={(g) => {
-          if (g) {
-            g.material.transparent = true;
-            g.material.opacity = 0.5;
-          }
+    <CanvasBoundary onError={() => onStatus("failed")}>
+      <Canvas
+        shadows="percentage"
+        camera={{ fov: 42, near: 0.5, far: 900, position: [-66, 34, 0] }}
+        gl={{ antialias: true, powerPreference: "high-performance" }}
+        dpr={[1, quality.dpr]}
+        style={{ position: "absolute", inset: 0 }}
+        onCreated={({ gl }) => {
+          gl.toneMappingExposure = 1.05;
         }}
-      />
-      {/* Deploy zone stripes */}
-      <mesh rotation-x={-Math.PI / 2} position={[0, 0.01, -32]}>
-        <planeGeometry args={[90, 0.35]} />
-        <meshBasicMaterial color={ARMY_COLORS.A} transparent opacity={0.35} />
-      </mesh>
-      <mesh rotation-x={-Math.PI / 2} position={[0, 0.01, 32]}>
-        <planeGeometry args={[90, 0.35]} />
-        <meshBasicMaterial color={ARMY_COLORS.B} transparent opacity={0.35} />
-      </mesh>
-    </>
+      >
+        <color attach="background" args={[HORIZON]} />
+        <Battlefield quality={quality} />
+        <Units game={game} bridge={bridge} quality={quality} onDrawn={() => onStatus("ready")} />
+      </Canvas>
+    </CanvasBoundary>
   );
 }
 
-function Units({ game, bridge }) {
-  const geometries = useMemo(() => buildUnitGeometries(), []);
+function Units({ game, bridge, quality, onDrawn }) {
+  // One InstancedMesh per army × Unit Type (8 draw calls), one for arrows, one for dust.
+  const figures = useMemo(() => new Figures({ detail: quality.detail, armies: ARMIES }), [quality]);
+  const dust = useMemo(() => new Dust(), []);
+  const arrowGeometry = useMemo(() => buildArrow(), []);
   useEffect(
-    () => () => Object.values(geometries).forEach((g) => g.dispose()),
-    [geometries],
+    () => () => {
+      figures.dispose();
+      dust.dispose();
+      arrowGeometry.dispose();
+    },
+    [figures, dust, arrowGeometry],
   );
-
-  // One InstancedMesh per army × Unit Type (8 draw calls) + one for arrows.
-  const meshRefs = useRef({});
   const arrowRef = useRef(null);
 
-  const dummy = useMemo(() => new THREE.Object3D(), []);
-  const tmpColor = useMemo(() => new THREE.Color(), []);
-  const baseColors = useMemo(
-    () => [new THREE.Color(ARMY_COLORS.A), new THREE.Color(ARMY_COLORS.B)],
-    [],
-  );
-  const camPos = useMemo(() => new THREE.Vector3(46, 30, 0), []);
+  const dummy = useMemo(() => {
+    const object = new THREE.Object3D();
+    object.rotation.order = "YXZ";
+    return object;
+  }, []);
+  const camPos = useMemo(() => new THREE.Vector3(-66, 34, 0), []);
   const camTgt = useMemo(() => new THREE.Vector3(0, 0, 0), []);
+  const action = useMemo(() => ({ x: 0, z: 0, sim: null }), []); // the melee being filmed
   const fps = useRef({ frames: 0, time: 0 });
+  const firstFrame = useRef("waiting"); // then "drawing", then "reported"
 
   useFrame((state, rawDt) => {
     const dt = Math.min(0.05, rawDt || 0.016);
     const sim = game.sim;
+
+    // The frame that first held the armies was rendered after the last call, so it has been drawn
+    if (firstFrame.current === "drawing") {
+      firstFrame.current = "reported";
+      onDrawn();
+    }
 
     // --- advance the simulation on a fixed timestep -----------------------
     if (sim && game.running) {
       game.acc += dt * game.timeScale;
       let ticks = 0;
       while (game.acc >= SIM_STEP && ticks < 5) {
+        figures.remember(sim);
         sim.tick();
         game.acc -= SIM_STEP;
         ticks++;
@@ -97,7 +128,7 @@ function Units({ game, bridge }) {
       // Slow-motion climax: one-shot, skipped under reduced motion.
       if (sim.climax && !game.climaxHandled) {
         game.climaxHandled = true;
-        if (!game.reduced && sim.phase !== "ROUT") {
+        if (!game.reduced && phaseOf(sim) !== "ROUT") {
           game.timeScale = 0.28;
           game.uiPhase = "CLIMAX";
           game.climaxEndAt = performance.now() + 2400;
@@ -107,7 +138,7 @@ function Units({ game, bridge }) {
         game.timeScale = 1;
         game.uiPhase = null;
       }
-      if (sim.phase === "ROUT" && game.timeScale !== 1) {
+      if (phaseOf(sim) === "ROUT" && game.timeScale !== 1) {
         game.timeScale = 1;
         game.uiPhase = null;
       }
@@ -124,49 +155,12 @@ function Units({ game, bridge }) {
     }
 
     // --- draw units -------------------------------------------------------
-    const counts = {};
-    for (const key of Object.keys(meshRefs.current)) counts[key] = 0;
     const t = state.clock.elapsedTime;
-
-    if (sim) {
-      const { n, posX, posZ, hp, maxHp, team, type, alive, yaw } = sim.world;
-      const clocks = game.deathClock;
-      for (let i = 0; i < n; i++) {
-        const key = sim.world.ids[team[i]] + TYPE_NAMES[type[i]];
-        const mesh = meshRefs.current[key];
-        if (!mesh) continue;
-
-        let y = 0;
-        let scaleY = 1;
-        if (!alive[i]) {
-          // Collapse animation, then gone.
-          if (clocks[i] < 0) clocks[i] = 0;
-          else clocks[i] += dt;
-          if (clocks[i] > DEATH_ANIM) continue;
-          scaleY = 0.12 + 0.88 * (1 - clocks[i] / DEATH_ANIM);
-        } else if (game.running) {
-          y = Math.abs(Math.sin(t * 7 + i * 0.7)) * 0.06;
-        }
-
-        const idx = counts[key];
-        counts[key] = idx + 1;
-        dummy.position.set(posX[i], y, posZ[i]);
-        dummy.rotation.set(0, yaw[i], 0);
-        dummy.scale.set(1, scaleY, 1);
-        dummy.updateMatrix();
-        mesh.setMatrixAt(idx, dummy.matrix);
-
-        const brightness = alive[i] ? 0.45 + 0.55 * Math.max(0, hp[i] / maxHp[i]) : 0.25;
-        tmpColor.copy(baseColors[team[i]]).multiplyScalar(brightness);
-        mesh.setColorAt(idx, tmpColor);
-      }
-    }
-    for (const [key, mesh] of Object.entries(meshRefs.current)) {
-      if (!mesh) continue;
-      mesh.count = counts[key] || 0;
-      mesh.instanceMatrix.needsUpdate = true;
-      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
-    }
+    const battleDt = dt * game.timeScale;
+    const blend = game.running ? Math.min(1, game.acc / SIM_STEP) : 1;
+    figures.update(sim, game.deathClock, battleDt, t, blend, game.reduced ? noDust : dust.emit);
+    if (sim && firstFrame.current === "waiting") firstFrame.current = "drawing";
+    dust.update(battleDt);
 
     // --- arrows -----------------------------------------------------------
     const arrowMesh = arrowRef.current;
@@ -204,41 +198,41 @@ function Units({ game, bridge }) {
     }
 
     // --- camera director ----------------------------------------------------
-    updateCamera(state.camera, game, camPos, camTgt, dt, t);
+    if (sim && game.running) {
+      if (action.sim !== sim) {
+        action.sim = sim;
+        action.x = 0;
+        action.z = 0;
+      }
+      figures.followMelee(sim, action, dt);
+    }
+    updateCamera(state.camera, game, action, camPos, camTgt, dt, t);
   });
 
-  const armies = ["A", "B"];
   return (
     <>
-      {armies.map((army) =>
-        TYPE_NAMES.map((typeName) => (
-          <instancedMesh
-            key={army + typeName}
-            ref={(m) => {
-              meshRefs.current[army + typeName] = m;
-              if (m) m.count = 0;
-            }}
-            args={[geometries[typeName], undefined, UNIT_CAP]}
-            frustumCulled={false}
-          >
-            <meshStandardMaterial roughness={0.55} metalness={0.15} flatShading />
-          </instancedMesh>
-        )),
-      )}
+      <primitive object={figures.group} />
+      <primitive object={dust.mesh} />
       <instancedMesh
         ref={(m) => {
           arrowRef.current = m;
           if (m) m.count = 0;
         }}
-        args={[undefined, undefined, ARROW_CAP]}
+        args={[arrowGeometry, undefined, ARROW_CAP]}
         frustumCulled={false}
+        castShadow
       >
-        <boxGeometry args={[0.05, 0.05, 1.0]} />
-        <meshBasicMaterial color="#d8e2c8" />
+        <meshStandardMaterial vertexColors roughness={0.6} />
       </instancedMesh>
     </>
   );
 }
+
+const noDust = () => {};
+
+// The last blows of a decided battle set sim.phase back to CLASH; for the camera
+// and the HUD a decided battle stays a rout.
+const phaseOf = (sim) => (sim.isOver() ? "ROUT" : sim.phase);
 
 function updateHud(bridge, sim, game) {
   const { world } = sim;
@@ -256,13 +250,19 @@ function updateHud(bridge, sim, game) {
   if (bridge.phase) {
     const routed = sim.getResult()?.routed;
     bridge.phase.textContent =
-      game.uiPhase ?? (sim.phase === "ROUT" && routed ? `ROUT — ARMY ${routed}` : sim.phase);
+      game.uiPhase ?? (routed ? `ROUT — ARMY ${routed}` : sim.phase);
   }
   if (bridge.clock) bridge.clock.textContent = formatClock(sim.simTime);
   if (bridge.speed) bridge.speed.textContent = game.timeScale < 1 ? "0.3× SLOW-MO" : "1.0×";
 }
 
-function updateCamera(camera, game, camPos, camTgt, dt, t) {
+function updateCamera(camera, game, action, camPos, camTgt, dt, t) {
+  // A tall, narrow screen needs a wider lens to keep both sides in the picture
+  const fov = camera.aspect < 1 ? 56 : 42;
+  if (camera.fov !== fov) {
+    camera.fov = fov;
+    camera.updateProjectionMatrix();
+  }
   const sim = game.sim;
   let tx = 0;
   let ty = 0;
@@ -272,22 +272,30 @@ function updateCamera(camera, game, camPos, camTgt, dt, t) {
   let pz;
 
   if (game.manual) {
-    const c = game.mode !== "setup" && sim ? sim.fight : { x: 0, z: 0 };
+    const cx = game.mode !== "setup" && sim ? action.x : 0;
+    const cz = game.mode !== "setup" && sim ? action.z : 0;
     const o = game.orbit;
-    tx = c.x;
+    tx = cx;
     ty = 1.5;
-    tz = c.z;
-    px = c.x + Math.sin(o.theta) * Math.cos(o.phi) * o.r;
+    tz = cz;
+    px = cx + Math.sin(o.theta) * Math.cos(o.phi) * o.r;
     py = Math.sin(o.phi) * o.r;
-    pz = c.z + Math.cos(o.theta) * Math.cos(o.phi) * o.r;
+    pz = cz + Math.cos(o.theta) * Math.cos(o.phi) * o.r;
   } else if (game.mode === "setup" || !game.running || !sim) {
-    const th = t * (game.reduced ? 0.02 : 0.06);
-    px = Math.sin(th) * 58;
-    py = 34;
-    pz = Math.cos(th) * 58;
+    // Side on, armies left and right, drifting slowly; on a tall screen from one
+    // end instead, so both still fit. Aimed low to keep them above the panels.
+    const tall = camera.aspect < 1;
+    const th = (tall ? -0.3 : -Math.PI / 2) + Math.sin(t * (game.reduced ? 0.03 : 0.09)) * (tall ? 0.25 : 0.5);
+    const r = tall ? 66 : 82;
+    const low = tall ? 14 : 28;
+    px = Math.sin(th) * r;
+    py = 45;
+    pz = Math.cos(th) * r;
+    tx = Math.sin(th) * low;
+    tz = Math.cos(th) * low;
   } else {
-    const f = sim.fight;
-    const phase = game.uiPhase ?? sim.phase;
+    const f = action;
+    const phase = game.uiPhase ?? phaseOf(sim);
     const th = t * (game.reduced ? 0.03 : 0.09);
     if (phase === "DEPLOY") {
       px = 44;
@@ -312,11 +320,9 @@ function updateCamera(camera, game, camPos, camTgt, dt, t) {
       py = 7;
       pz = f.z + Math.cos(th * 2.2) * 15;
     } else if (phase === "ROUT") {
-      const routed = sim.getResult()?.routed;
-      const lc = sim.centroids[routed === sim.world.ids[0] ? 0 : 1];
-      tx = lc.x;
+      tx = f.x;
       ty = 1.5;
-      tz = lc.z;
+      tz = f.z;
       px = f.x + Math.sin(th) * 30;
       py = 15;
       pz = f.z + Math.cos(th) * 30;
