@@ -1,0 +1,118 @@
+/* Fills the place the model will take, whatever that place is. It takes its colours from the ground it is on:
+   --load-ground and --load-ink can be set where that is not --ground and --on. */
+.loader {
+  --back: var(--load-ground, var(--ground));
+  --front: var(--load-ink, var(--on));
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: var(--front);
+  pointer-events: none;
+  user-select: none;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.4s ease, visibility 0s 0.4s;
+}
+/* A model that is ready within a quarter of a second never shows this at all */
+.loader[data-on="true"] {
+  opacity: 1;
+  visibility: visible;
+  transition: none;
+  animation: appear 0.25s 0.25s ease-out backwards;
+}
+.plate {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  padding: 18px 24px 16px;
+  border-radius: 26px;
+  background: var(--back);
+  transition: background-color 0.7s ease;
+}
+/* Whatever goes wrong, nobody is left looking at a promise */
+.loader[data-on="true"] .plate {
+  animation: tire 45s linear forwards;
+}
+.plate p {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 800;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+/* Each piece is one hexagon with its three visible faces */
+.cube {
+  --w: 26px;
+  --h: 30px;
+  position: relative;
+  width: calc(var(--w) * 2);
+  height: calc(var(--h) * 2);
+}
+.cube span {
+  position: absolute;
+  left: calc(var(--w) * (0.5 + var(--x) / 2));
+  top: calc(var(--h) * (0.5 + var(--y) / 4));
+  width: calc(var(--w) + 0.5px);
+  height: calc(var(--h) + 0.5px);
+  clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
+  background: var(--front);
+}
+@supports (color: color-mix(in srgb, red, blue)) {
+  .cube span {
+    background: conic-gradient(
+      from 60deg,
+      color-mix(in srgb, var(--front) 38%, var(--back)) 120deg,
+      color-mix(in srgb, var(--front) 64%, var(--back)) 0 240deg,
+      var(--front) 0
+    );
+  }
+}
+
+/* Only transform and opacity move, so none of this needs the main thread */
+.loader[data-on="true"] .cube {
+  animation: clear 2.6s linear infinite;
+}
+.loader[data-on="true"] .cube span:nth-child(1) { animation: lay1 2.6s cubic-bezier(0.3, 0.7, 0.3, 1) infinite; }
+.loader[data-on="true"] .cube span:nth-child(2) { animation: lay2 2.6s cubic-bezier(0.3, 0.7, 0.3, 1) infinite; }
+.loader[data-on="true"] .cube span:nth-child(3) { animation: lay3 2.6s cubic-bezier(0.3, 0.7, 0.3, 1) infinite; }
+.loader[data-on="true"] .cube span:nth-child(4) { animation: lay4 2.6s cubic-bezier(0.3, 0.7, 0.3, 1) infinite; }
+.loader[data-on="true"] .cube span:nth-child(5) { animation: lay5 2.6s cubic-bezier(0.3, 0.7, 0.3, 1) infinite; }
+.loader[data-on="true"] .cube span:nth-child(6) { animation: lay6 2.6s cubic-bezier(0.3, 0.7, 0.3, 1) infinite; }
+.loader[data-on="true"] .cube span:nth-child(7) { animation: lay7 2.6s cubic-bezier(0.3, 0.7, 0.3, 1) infinite; }
+.loader[data-on="true"] .cube span:nth-child(8) { animation: lay8 2.6s cubic-bezier(0.3, 0.7, 0.3, 1) infinite; }
+
+@keyframes appear {
+  from { opacity: 0; }
+}
+@keyframes tire {
+  0%, 99% { opacity: 1; }
+  100% { opacity: 0; }
+}
+@keyframes clear {
+  0%, 88% { opacity: 1; }
+  96%, 100% { opacity: 0; }
+}
+@keyframes lay1 { 0%, 2% { opacity: 0; transform: translateY(-14px); } 12%, 100% { opacity: 1; transform: none; } }
+@keyframes lay2 { 0%, 8% { opacity: 0; transform: translateY(-14px); } 18%, 100% { opacity: 1; transform: none; } }
+@keyframes lay3 { 0%, 14% { opacity: 0; transform: translateY(-14px); } 24%, 100% { opacity: 1; transform: none; } }
+@keyframes lay4 { 0%, 20% { opacity: 0; transform: translateY(-14px); } 30%, 100% { opacity: 1; transform: none; } }
+@keyframes lay5 { 0%, 26% { opacity: 0; transform: translateY(-14px); } 36%, 100% { opacity: 1; transform: none; } }
+@keyframes lay6 { 0%, 32% { opacity: 0; transform: translateY(-14px); } 42%, 100% { opacity: 1; transform: none; } }
+@keyframes lay7 { 0%, 38% { opacity: 0; transform: translateY(-14px); } 48%, 100% { opacity: 1; transform: none; } }
+@keyframes lay8 { 0%, 44% { opacity: 0; transform: translateY(-14px); } 54%, 100% { opacity: 1; transform: none; } }
+
+/* The page switches every animation off here, so the two that only wait are switched back on */
+@media (prefers-reduced-motion: reduce) {
+  .loader[data-on="true"] {
+    animation: appear 1ms 0.25s backwards !important;
+  }
+  .loader[data-on="true"] .plate {
+    animation: tire 45s linear forwards !important;
+  }
+  .loader[data-on="true"] .cube,
+  .loader[data-on="true"] .cube span:nth-child(n) {
+    animation: none !important;
+  }
+}

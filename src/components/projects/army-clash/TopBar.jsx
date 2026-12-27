@@ -1,15 +1,29 @@
 import Link from "next/link";
-import { MONO } from "./ui-data";
+import { PAINT, PLATE } from "./ui-data";
 
 const chip = {
-  fontFamily: MONO,
-  fontSize: "0.68rem",
-  letterSpacing: "0.1em",
-  color: "#7b8391",
-  padding: "7px 11px",
-  border: "1px solid rgba(255,255,255,0.1)",
-  borderRadius: 8,
-  background: "rgba(10,12,17,0.6)",
+  fontSize: "0.82rem",
+  fontWeight: 700,
+  fontVariantNumeric: "tabular-nums",
+  whiteSpace: "nowrap",
+  color: PAINT.ink,
+  padding: "7px 13px",
+  borderRadius: 999,
+  background: PAINT.paper,
+};
+
+const link = {
+  pointerEvents: "auto",
+  textDecoration: "none",
+  whiteSpace: "nowrap",
+  color: PAINT.ink,
+  background: PAINT.paper,
+  borderRadius: 999,
+  boxShadow: PLATE.boxShadow,
+  fontSize: "0.88rem",
+  fontWeight: 800,
+  padding: "9px 16px",
+  transition: ".2s",
 };
 
 export default function TopBar({ seed, roundNum, bridge }) {
@@ -27,46 +41,24 @@ export default function TopBar({ seed, roundNum, bridge }) {
           gap: 12,
           padding: "14px 20px",
           pointerEvents: "none",
-          background: "linear-gradient(180deg,rgba(10,12,17,0.85),transparent)",
         }}
       >
         <Link
           href="/projects"
           className="ac-link"
-          style={{
-            pointerEvents: "auto",
-            textDecoration: "none",
-            color: "#c3c9d4",
-            fontFamily: MONO,
-            fontSize: "0.72rem",
-            letterSpacing: "0.1em",
-            padding: "8px 12px",
-            border: "1px solid rgba(255,255,255,0.14)",
-            borderRadius: 9,
-            background: "rgba(10,12,17,0.6)",
-            transition: ".2s",
-          }}
+          style={link}
         >
           ← PROJECTS
         </Link>
         <Link
           href="/"
-          className="ac-link"
-          style={{
-            pointerEvents: "auto",
-            textDecoration: "none",
-            color: "#7b8391",
-            fontFamily: MONO,
-            fontSize: "0.72rem",
-            letterSpacing: "0.1em",
-            padding: "8px 12px",
-            transition: ".2s",
-          }}
+          className="ac-link ac-wide"
+          style={link}
         >
           PORTFOLIO
         </Link>
         <div style={{ marginLeft: "auto", display: "flex", alignItems: "center", gap: 8 }}>
-          <span style={chip}>SEED {seed}</span>
+          <span className="ac-wide" style={chip}>SEED {seed}</span>
           <span
             style={chip}
             ref={(el) => {
@@ -79,9 +71,14 @@ export default function TopBar({ seed, roundNum, bridge }) {
       </div>
 
       <div
+        className="ac-title"
         style={{
+          ...PLATE,
+          borderRadius: "0 0 22px 22px",
+          padding: "8px 26px 9px",
+          whiteSpace: "nowrap",
           position: "absolute",
-          top: 15,
+          top: 0,
           left: "50%",
           transform: "translateX(-50%)",
           zIndex: 29,
@@ -89,34 +86,28 @@ export default function TopBar({ seed, roundNum, bridge }) {
           pointerEvents: "none",
         }}
       >
-        <div
-          style={{
-            fontFamily: MONO,
-            fontSize: "0.66rem",
-            letterSpacing: "0.24em",
-            color: "#8b93a2",
-          }}
-        >
+        <div className="ac-wide" style={{ fontSize: "0.72rem", fontWeight: 700, color: PAINT.muted }}>
           REAL-TIME AGENT SIMULATION
         </div>
         <div
           style={{
-            fontWeight: 700,
-            letterSpacing: "-0.02em",
-            fontSize: "1.15rem",
-            color: "#F4F6FA",
+            fontWeight: 900,
+            letterSpacing: "-0.01em",
+            lineHeight: 1.15,
+            fontSize: "1.35rem",
           }}
         >
           ARMY CLASH
           {roundNum > 1 && (
             <span
               style={{
-                color: "#BEF264",
-                fontFamily: MONO,
-                fontSize: "0.7rem",
+                background: PAINT.marigold,
+                borderRadius: 999,
+                fontSize: "0.76rem",
+                fontWeight: 800,
                 verticalAlign: "middle",
                 marginLeft: 10,
-                letterSpacing: "0.12em",
+                padding: "3px 10px",
               }}
             >
               ROUND {roundNum}

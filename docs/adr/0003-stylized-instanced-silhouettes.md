@@ -1,5 +1,7 @@
 # Units render as stylized merged-primitive silhouettes, instanced
 
+Status: its look is superseded by ADR-0004; its rendering decision stands.
+
 Supersedes ADR-0002. The design handoff (Claude Design, `portfolio-redesign-request/`)
 resolved Army Clash's look: each Unit Type is a handful of primitives merged into one
 BufferGeometry, drawn as a single InstancedMesh per army × type (8 draw calls for the

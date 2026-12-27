@@ -1,4 +1,4 @@
-import { ARMY_COLORS, MONO, PRESETS, UNIT_META, UNIT_ORDER, totalUnits } from "./ui-data";
+import { ARMY_COLORS, PAINT, PLATE, PRESETS, UNIT_META, UNIT_ORDER, totalUnits } from "./ui-data";
 
 // The Army composition screen: one HUD panel per Army with a stepper per Unit
 // Type, presets, a live unit total, and the big START button between them.
@@ -8,6 +8,7 @@ export default function SetupOverlay({
   roundNum,
   vetSide,
   toast,
+  disabled,
   onAdjust,
   onPreset,
   onStart,
@@ -46,6 +47,7 @@ export default function SetupOverlay({
         />
 
         <div
+          className="ac-launch"
           style={{
             pointerEvents: "auto",
             flex: "0 0 auto",
@@ -59,13 +61,12 @@ export default function SetupOverlay({
           {toast && (
             <div
               style={{
-                fontFamily: MONO,
-                fontSize: "0.7rem",
-                color: "#FDBA57",
-                background: "rgba(253,186,87,0.08)",
-                border: "1px solid rgba(253,186,87,0.35)",
-                borderRadius: 9,
-                padding: "8px 14px",
+                fontSize: "0.86rem",
+                fontWeight: 800,
+                color: PAINT.paper,
+                background: PAINT.ink,
+                borderRadius: 999,
+                padding: "8px 16px",
               }}
             >
               {toast}
@@ -74,19 +75,20 @@ export default function SetupOverlay({
           <button
             type="button"
             onClick={onStart}
+            disabled={disabled}
             className="ac-start"
             style={{
               border: "none",
-              background: "#BEF264",
-              color: "#0A0C11",
-              fontFamily: "'Space Grotesk', sans-serif",
-              fontWeight: 700,
-              fontSize: "1.05rem",
-              letterSpacing: "0.02em",
-              padding: "16px 34px",
-              borderRadius: 13,
-              cursor: "pointer",
-              boxShadow: "0 10px 40px -8px rgba(190,242,100,0.5)",
+              background: PAINT.marigold,
+              color: PAINT.ink,
+              fontFamily: "inherit",
+              fontWeight: 900,
+              fontSize: "1.25rem",
+              padding: "16px 36px",
+              borderRadius: 999,
+              opacity: disabled ? 0.5 : undefined,
+              cursor: disabled ? "not-allowed" : "pointer",
+              boxShadow: "0 5px 0 #b76f00, 0 20px 34px -14px rgba(27,33,80,0.6)",
               transition: ".2s",
             }}
           >
@@ -94,12 +96,14 @@ export default function SetupOverlay({
           </button>
           <div
             style={{
-              fontFamily: MONO,
-              fontSize: "0.6rem",
-              letterSpacing: "0.08em",
-              color: "#626b7a",
+              fontSize: "0.8rem",
+              fontWeight: 700,
+              color: PAINT.ink,
+              background: PAINT.paper,
+              borderRadius: 14,
+              padding: "7px 14px",
               textAlign: "center",
-              lineHeight: 1.8,
+              lineHeight: 1.5,
             }}
           >
             CAV ▸ SWORD &amp; ARCHER · SPEAR ▸ CAV
@@ -124,65 +128,43 @@ export default function SetupOverlay({
 
 function ArmyPanel({ army, cfg, roundNum, vetSide, onAdjust, onPreset }) {
   const color = ARMY_COLORS[army];
-  const cornerStyle = (side) => ({
-    position: "absolute",
-    top: 10,
-    [side]: 10,
-    width: 12,
-    height: 12,
-    [`border${side === "left" ? "Left" : "Right"}`]: `1.5px solid ${hex(color, 0.7)}`,
-    borderTop: `1.5px solid ${hex(color, 0.7)}`,
-  });
 
   return (
     <div
       style={{
         pointerEvents: "auto",
-        flex: "0 1 400px",
+        flex: "0 1 440px",
         minWidth: "min(100%,330px)",
-        background: "rgba(12,15,21,0.9)",
-        backdropFilter: "blur(12px)",
-        WebkitBackdropFilter: "blur(12px)",
-        border: `1px solid ${hex(color, 0.28)}`,
-        borderRadius: 16,
-        padding: "16px 18px",
-        position: "relative",
+        ...PLATE,
+        borderRadius: 24,
+        overflow: "hidden",
+        padding: "0 18px 16px",
       }}
     >
-      <div style={cornerStyle("left")} />
-      <div style={cornerStyle("right")} />
-
-      <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 4 }}>
-        <span
-          className="animate-pf-pulse"
-          style={{
-            width: 9,
-            height: 9,
-            borderRadius: "50%",
-            background: color,
-            boxShadow: `0 0 10px ${color}`,
-          }}
-        />
-        <span
-          style={{
-            fontFamily: MONO,
-            fontWeight: 700,
-            fontSize: "0.82rem",
-            letterSpacing: "0.18em",
-            color,
-          }}
-        >
+      <div
+        style={{
+          display: "flex",
+          alignItems: "center",
+          gap: 10,
+          margin: "0 -18px 4px",
+          padding: "10px 18px",
+          background: color,
+          color: PAINT.paper,
+        }}
+      >
+        <span style={{ fontWeight: 900, fontSize: "1.1rem", letterSpacing: "0.01em" }}>
           ARMY {army}
         </span>
         <span
           style={{
             marginLeft: "auto",
-            fontFamily: MONO,
-            fontSize: "0.7rem",
-            color: "#c9d0db",
-            border: "1px solid rgba(255,255,255,0.12)",
-            borderRadius: 7,
-            padding: "4px 9px",
+            fontSize: "0.84rem",
+            fontWeight: 800,
+            fontVariantNumeric: "tabular-nums",
+            color: PAINT.ink,
+            background: PAINT.cream,
+            borderRadius: 999,
+            padding: "3px 12px",
           }}
         >
           {totalUnits(cfg)} UNITS
@@ -192,11 +174,10 @@ function ArmyPanel({ army, cfg, roundNum, vetSide, onAdjust, onPreset }) {
       {vetSide === army && (
         <div
           style={{
-            fontFamily: MONO,
-            fontSize: "0.64rem",
-            letterSpacing: "0.1em",
+            fontSize: "0.8rem",
+            fontWeight: 800,
             color,
-            margin: "4px 0 2px",
+            margin: "8px 0 6px",
           }}
         >
           ★ VETERANS OF ROUND {roundNum - 1} — HEALED, YOURS TO REINFORCE
@@ -207,7 +188,7 @@ function ArmyPanel({ army, cfg, roundNum, vetSide, onAdjust, onPreset }) {
         <UnitRow key={type} army={army} type={type} count={cfg[type]} color={color} onAdjust={onAdjust} />
       ))}
 
-      <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 10 }}>
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 8 }}>
         {PRESETS.map(([name, presetCfg]) => (
           <button
             key={name}
@@ -216,14 +197,14 @@ function ArmyPanel({ army, cfg, roundNum, vetSide, onAdjust, onPreset }) {
             className="ac-preset"
             style={{
               "--army-color": color,
-              border: "1px solid rgba(255,255,255,0.12)",
-              background: "transparent",
-              color: "#9aa2b1",
+              border: "none",
+              background: PAINT.cream,
+              color: PAINT.ink,
               borderRadius: 999,
-              padding: "5px 11px",
-              fontFamily: MONO,
-              fontSize: "0.62rem",
-              letterSpacing: "0.06em",
+              padding: "6px 12px",
+              fontFamily: "inherit",
+              fontSize: "0.76rem",
+              fontWeight: 800,
               cursor: "pointer",
               transition: ".15s",
             }}
@@ -245,14 +226,16 @@ function UnitRow({ army, type, count, color, onAdjust }) {
       className="ac-step"
       style={{
         "--army-color": color,
-        width: wide ? 30 : 26,
-        height: 28,
-        border: "1px solid rgba(255,255,255,0.13)",
-        background: "rgba(255,255,255,0.03)",
-        color: "#c3c9d4",
-        borderRadius: 7,
-        fontFamily: MONO,
-        fontSize: wide ? "0.62rem" : "0.72rem",
+        width: wide ? 34 : 28,
+        height: 30,
+        padding: 0,
+        border: "none",
+        background: PAINT.cream,
+        color: PAINT.ink,
+        borderRadius: 10,
+        fontFamily: "inherit",
+        fontWeight: 800,
+        fontSize: wide ? "0.76rem" : "0.95rem",
         cursor: "pointer",
         transition: ".15s",
       }}
@@ -267,8 +250,8 @@ function UnitRow({ army, type, count, color, onAdjust }) {
         display: "flex",
         alignItems: "center",
         gap: 10,
-        padding: "8px 0",
-        borderTop: "1px solid rgba(255,255,255,0.06)",
+        padding: "7px 0",
+        borderBottom: `1px solid ${PAINT.line}`,
       }}
     >
       <span
@@ -278,28 +261,25 @@ function UnitRow({ army, type, count, color, onAdjust }) {
           flexShrink: 0,
           display: "grid",
           placeItems: "center",
-          border: `1px solid ${hex(color, 0.35)}`,
-          borderRadius: 8,
-          fontFamily: MONO,
-          fontSize: "0.66rem",
-          fontWeight: 700,
-          color,
-          background: hex(color, 0.06),
+          borderRadius: 11,
+          fontSize: "0.82rem",
+          fontWeight: 900,
+          color: PAINT.paper,
+          background: color,
         }}
       >
         {meta.glyph}
       </span>
       <span style={{ flex: 1, minWidth: 0 }}>
-        <span style={{ display: "block", fontSize: "0.88rem", fontWeight: 600, color: "#F4F6FA" }}>
+        <span style={{ display: "block", fontSize: "0.96rem", lineHeight: 1.25, fontWeight: 800 }}>
           {meta.label}
         </span>
         <span
           style={{
             display: "block",
-            fontFamily: MONO,
-            fontSize: "0.6rem",
-            color: "#7b8391",
-            letterSpacing: "0.03em",
+            fontSize: "0.76rem",
+            fontWeight: 600,
+            color: PAINT.muted,
             whiteSpace: "nowrap",
             overflow: "hidden",
             textOverflow: "ellipsis",
@@ -308,17 +288,16 @@ function UnitRow({ army, type, count, color, onAdjust }) {
           {meta.sub}
         </span>
       </span>
-      <span style={{ display: "flex", alignItems: "center", gap: 4 }}>
+      <span style={{ display: "flex", alignItems: "center", gap: 3 }}>
         {btn("-10", -10, true)}
         {btn("-", -1, false)}
         <span
           style={{
-            width: 44,
+            width: 38,
             textAlign: "center",
-            fontFamily: MONO,
-            fontSize: "0.92rem",
-            fontWeight: 700,
-            color: "#F4F6FA",
+            fontVariantNumeric: "tabular-nums",
+            fontSize: "1.08rem",
+            fontWeight: 900,
           }}
         >
           {count}
@@ -328,12 +307,4 @@ function UnitRow({ army, type, count, color, onAdjust }) {
       </span>
     </div>
   );
-}
-
-// rgba() from a #rrggbb hex + alpha — the design leans on translucent accents.
-function hex(color, alpha) {
-  const r = parseInt(color.slice(1, 3), 16);
-  const g = parseInt(color.slice(3, 5), 16);
-  const b = parseInt(color.slice(5, 7), 16);
-  return `rgba(${r},${g},${b},${alpha})`;
 }

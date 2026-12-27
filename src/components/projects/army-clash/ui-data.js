@@ -1,7 +1,25 @@
-// UI-side vocabulary for Army Clash: labels, presets and colors from the
-// design handoff. Domain type names follow CONTEXT.md.
+// UI-side vocabulary for Army Clash: labels, presets and the paints of the
+// interface. Domain type names follow CONTEXT.md.
 
-export const ARMY_COLORS = { A: "#BEF264", B: "#67E8F9" };
+// The site's palette. Text pairs keep at least 4.5:1: ink, cobalt, tomato and
+// muted on paper or cream, ink on marigold, paper on cobalt or tomato.
+export const PAINT = {
+  paper: "#fff8ea",
+  cream: "#ffeccb",
+  ink: "#1b2150",
+  muted: "#4d5279",
+  marigold: "#f7a413",
+  line: "rgba(27,33,80,0.16)",
+};
+
+// Deep enough to be read as text; the soldiers themselves wear ARMY_PALETTES.
+export const ARMY_COLORS = { A: "#1f45c9", B: "#c42f16" };
+
+export const PLATE = {
+  background: PAINT.paper,
+  borderRadius: 18,
+  boxShadow: "0 3px 0 rgba(27,33,80,0.22), 0 14px 30px -14px rgba(27,33,80,0.45)",
+};
 
 export const UNIT_ORDER = ["swordsman", "spearman", "archer", "cavalry"];
 
@@ -25,8 +43,8 @@ export const PRESETS = [
 
 export const UNIT_CAP = 300;
 
-export const MONO = "'JetBrains Mono', ui-monospace, monospace";
-export const GROTESK = "'Space Grotesk', system-ui, sans-serif";
+// Half the width of the fighting area; the simulation clamps units inside it.
+export const FIELD = 58;
 
 export const totalUnits = (cfg) => UNIT_ORDER.reduce((sum, t) => sum + cfg[t], 0);
 

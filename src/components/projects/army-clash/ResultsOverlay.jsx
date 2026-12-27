@@ -1,4 +1,4 @@
-import { ARMY_COLORS, MONO } from "./ui-data";
+import { ARMY_COLORS, PAINT, PLATE } from "./ui-data";
 
 // Battle resolved: winner banner, the FIELDED / SURVIVORS / VETERAN CORE
 // table, and the three ways onward — next Round, replay the seed, restart.
@@ -13,52 +13,36 @@ export default function ResultsOverlay({ result, onNextRound, onReplay, onRestar
         zIndex: 25,
         display: "grid",
         placeItems: "center",
-        background:
-          "radial-gradient(80% 80% at 50% 45%,rgba(10,12,17,0.55),rgba(10,12,17,0.92))",
+        background: "rgba(27,33,80,0.38)",
         pointerEvents: "auto",
       }}
     >
       <div
         style={{
+          ...PLATE,
           width: "min(560px,92vw)",
-          background: "rgba(12,15,21,0.96)",
-          border: "1px solid rgba(255,255,255,0.12)",
-          borderRadius: 20,
-          padding: "30px 32px",
-          position: "relative",
+          borderRadius: 30,
+          padding: "0 clamp(20px,5vw,32px) clamp(20px,5vw,30px)",
           overflow: "hidden",
         }}
       >
+        {/* The winner's colours across the top of the card */}
         <div
-          className="animate-ac-scan"
+          aria-hidden
           style={{
-            position: "absolute",
-            left: "8%",
-            right: "8%",
-            height: 2,
-            background: `linear-gradient(90deg,transparent,${color},transparent)`,
-            opacity: 0.4,
+            height: 26,
+            margin: "0 calc(-1 * clamp(20px,5vw,32px)) 24px",
+            background: `repeating-linear-gradient(90deg,${color} 0 34px,${PAINT.cream} 34px 68px)`,
           }}
         />
-        <Corner side="left" color={color} />
-        <Corner side="right" color={color} />
-
-        <div
-          style={{
-            fontFamily: MONO,
-            fontSize: "0.66rem",
-            letterSpacing: "0.24em",
-            color: "#8b93a2",
-            marginBottom: 10,
-          }}
-        >
+        <div style={{ fontSize: "0.88rem", fontWeight: 700, color: PAINT.muted, marginBottom: 6 }}>
           BATTLE RESOLVED — SEED {result.seed}
         </div>
         <div
           style={{
-            fontSize: "clamp(2rem,5vw,2.9rem)",
-            fontWeight: 700,
-            letterSpacing: "-0.03em",
+            fontSize: "clamp(2.4rem,9vw,3.6rem)",
+            fontWeight: 900,
+            letterSpacing: "-0.02em",
             color,
             lineHeight: 1,
           }}
@@ -67,10 +51,10 @@ export default function ResultsOverlay({ result, onNextRound, onReplay, onRestar
         </div>
         <div
           style={{
-            fontFamily: MONO,
-            fontSize: "0.74rem",
-            color: "#9aa2b1",
-            margin: "12px 0 20px",
+            fontSize: "1rem",
+            fontWeight: 600,
+            color: PAINT.ink,
+            margin: "10px 0 20px",
           }}
         >
           Army {result.loser} routed at {result.clock} · {result.survivors} of{" "}
@@ -79,26 +63,27 @@ export default function ResultsOverlay({ result, onNextRound, onReplay, onRestar
 
         <div
           style={{
-            border: "1px solid rgba(255,255,255,0.09)",
-            borderRadius: 12,
+            background: PAINT.cream,
+            borderRadius: 18,
             overflow: "hidden",
             marginBottom: 22,
           }}
         >
-          {result.rows.map((row) => (
+          {result.rows.map((row, i) => (
             <div
               key={row.label}
               style={{
                 display: "grid",
                 gridTemplateColumns: "1.2fr 1fr 1fr",
                 gap: 8,
-                padding: "10px 14px",
-                borderTop: "1px solid rgba(255,255,255,0.06)",
-                fontFamily: MONO,
-                fontSize: "0.76rem",
+                padding: "11px 16px",
+                borderTop: i ? `1px solid ${PAINT.line}` : "none",
+                fontSize: "0.92rem",
+                fontWeight: 800,
+                fontVariantNumeric: "tabular-nums",
               }}
             >
-              <span style={{ color: "#7b8391", letterSpacing: "0.08em" }}>{row.label}</span>
+              <span style={{ color: PAINT.muted }}>{row.label}</span>
               <span style={{ color: ARMY_COLORS.A, textAlign: "right" }}>{row.a}</span>
               <span style={{ color: ARMY_COLORS.B, textAlign: "right" }}>{row.b}</span>
             </div>
@@ -113,23 +98,24 @@ export default function ResultsOverlay({ result, onNextRound, onReplay, onRestar
             style={{
               flex: "1 1 auto",
               border: "none",
-              background: color,
-              color: "#0A0C11",
-              fontFamily: "'Space Grotesk', sans-serif",
-              fontWeight: 700,
-              fontSize: "0.95rem",
-              padding: "13px 20px",
-              borderRadius: 11,
+              background: PAINT.marigold,
+              color: PAINT.ink,
+              boxShadow: "0 4px 0 #b76f00",
+              fontFamily: "inherit",
+              fontWeight: 900,
+              fontSize: "1rem",
+              padding: "13px 22px",
+              borderRadius: 999,
               cursor: "pointer",
               transition: ".2s",
             }}
           >
             NEXT ROUND — KEEP VETERANS
           </button>
-          <button type="button" onClick={onReplay} className="ac-ghost" style={ghostStyle("#dfe4ec")}>
+          <button type="button" onClick={onReplay} className="ac-ghost" style={ghostStyle}>
             REPLAY SEED
           </button>
-          <button type="button" onClick={onRestart} className="ac-ghost" style={ghostStyle("#9aa2b1")}>
+          <button type="button" onClick={onRestart} className="ac-ghost" style={ghostStyle}>
             RESTART
           </button>
         </div>
@@ -138,32 +124,16 @@ export default function ResultsOverlay({ result, onNextRound, onReplay, onRestar
   );
 }
 
-const ghostStyle = (color) => ({
-  border: "1px solid rgba(255,255,255,0.16)",
-  background: "transparent",
-  color,
-  fontFamily: MONO,
-  fontSize: "0.74rem",
-  letterSpacing: "0.06em",
-  padding: "13px 16px",
-  borderRadius: 11,
+const ghostStyle = {
+  flex: "1 1 auto",
+  border: "none",
+  background: PAINT.cream,
+  color: PAINT.ink,
+  fontFamily: "inherit",
+  fontSize: "0.92rem",
+  fontWeight: 800,
+  padding: "13px 20px",
+  borderRadius: 999,
   cursor: "pointer",
   transition: ".2s",
-});
-
-function Corner({ side, color }) {
-  return (
-    <div
-      style={{
-        position: "absolute",
-        top: 12,
-        [side]: 12,
-        width: 14,
-        height: 14,
-        [side === "left" ? "borderLeft" : "borderRight"]: `1.5px solid ${color}`,
-        borderTop: `1.5px solid ${color}`,
-        opacity: 0.7,
-      }}
-    />
-  );
-}
+};

@@ -1,12 +1,10 @@
 import Link from "next/link";
-import { BRAND } from "@/components/portfolio/data";
+import { person } from "@/content/portfolio";
+import { rounded } from "./army-clash/font";
+import { ARMY_COLORS, PAINT } from "./army-clash/ui-data";
 
-// The Projects hub, implemented from the Claude Design handoff
-// (Projects.dc.html): one flagship card today, built to grow.
-
-const LIME = "#BEF264";
-const CYAN = "#67E8F9";
-const MONO = "'JetBrains Mono', ui-monospace, monospace";
+// The Projects hub: one flagship card today, built to grow. Same paint and type
+// as the homepage and the game.
 
 const BULLETS = [
   "Deterministic engine — same armies + same seed replay the exact same battle",
@@ -24,36 +22,25 @@ const TAGS = [
 ];
 
 const TILES = [
-  { value: "600", color: LIME, caption: ["AUTONOMOUS AGENTS", "MAX PER BATTLE"] },
-  { value: "60", unit: "fps", color: "#F4F6FA", caption: ["FIXED-TIMESTEP SIM", "INSTANCED DRAW"] },
-  { value: "4", color: CYAN, caption: ["UNIT TYPES IN A", "COUNTER TRIANGLE"] },
-  { value: "1:1", color: "#F4F6FA", caption: ["SEEDED REPLAY", "DETERMINISM"] },
+  { value: "600", color: ARMY_COLORS.A, caption: ["AUTONOMOUS AGENTS", "MAX PER BATTLE"] },
+  { value: "60", unit: "fps", color: PAINT.ink, caption: ["FIXED-TIMESTEP SIM", "INSTANCED DRAW"] },
+  { value: "4", color: ARMY_COLORS.B, caption: ["UNIT TYPES IN A", "COUNTER TRIANGLE"] },
+  { value: "1:1", color: PAINT.ink, caption: ["SEEDED REPLAY", "DETERMINISM"] },
 ];
 
 export default function ProjectsHub() {
   return (
     <div
+      className={rounded.className}
       style={{
-        background: "#0A0C11",
-        color: "#E9ECF1",
-        fontFamily: "'Space Grotesk', system-ui, sans-serif",
+        background: PAINT.marigold,
+        color: PAINT.ink,
         minHeight: "100vh",
         WebkitFontSmoothing: "antialiased",
         position: "relative",
         overflowX: "hidden",
       }}
     >
-      <div
-        aria-hidden
-        style={{
-          position: "fixed",
-          inset: 0,
-          pointerEvents: "none",
-          background:
-            "radial-gradient(620px 420px at 84% 4%,rgba(190,242,100,0.09),transparent 68%),radial-gradient(700px 500px at 6% 100%,rgba(103,232,249,0.07),transparent 70%)",
-        }}
-      />
-
       <HubNav />
 
       <main
@@ -61,44 +48,30 @@ export default function ProjectsHub() {
           position: "relative",
           maxWidth: 1200,
           margin: "0 auto",
-          padding: "clamp(36px,6vw,72px) 26px 80px",
+          padding: "clamp(28px,4.5vw,56px) 26px 80px",
         }}
       >
-        <div style={{ display: "flex", alignItems: "baseline", gap: 14, marginBottom: 12 }}>
-          <span style={{ fontFamily: MONO, fontSize: "0.78rem", color: LIME, letterSpacing: "0.1em" }}>
-            /
-          </span>
-          <span
-            style={{
-              fontFamily: MONO,
-              fontSize: "0.72rem",
-              letterSpacing: "0.18em",
-              textTransform: "uppercase",
-              color: "#8b93a2",
-            }}
-          >
-            Projects — interactive artifacts
-          </span>
-          <div style={{ flex: 1, height: 1, background: "rgba(255,255,255,0.09)" }} />
+        <div style={{ fontSize: "1.05rem", fontWeight: 700, marginBottom: 6 }}>
+          Projects — interactive artifacts
         </div>
         <h1
           style={{
-            fontSize: "clamp(2.2rem,5vw,3.6rem)",
-            fontWeight: 700,
+            fontSize: "clamp(2.5rem,6vw,4.6rem)",
+            fontWeight: 900,
             letterSpacing: "-0.035em",
-            margin: "0 0 10px",
-            color: "#F4F6FA",
+            lineHeight: 1.02,
+            margin: "0 0 14px",
           }}
         >
           Built pieces, not bullet points.
         </h1>
         <p
           style={{
-            color: "#9aa2b1",
-            fontSize: "1.1rem",
-            lineHeight: 1.6,
-            maxWidth: "38em",
-            margin: "0 0 40px",
+            fontSize: "1.15rem",
+            fontWeight: 600,
+            lineHeight: 1.55,
+            maxWidth: "36em",
+            margin: "0 0 36px",
           }}
         >
           Real systems you can run in the browser — each one an argument that I build
@@ -107,15 +80,7 @@ export default function ProjectsHub() {
 
         <FlagshipCard />
 
-        <p
-          style={{
-            fontFamily: MONO,
-            fontSize: "0.7rem",
-            letterSpacing: "0.1em",
-            color: "#626b7a",
-            margin: "28px 4px 0",
-          }}
-        >
+        <p style={{ fontSize: "0.95rem", fontWeight: 800, margin: "34px 4px 0" }}>
           MORE ARTIFACTS IN PROGRESS — THIS HUB IS BUILT TO GROW.
         </p>
       </main>
@@ -124,22 +89,17 @@ export default function ProjectsHub() {
         style={{
           maxWidth: 1200,
           margin: "0 auto",
-          padding: "24px 26px 50px",
+          padding: "0 26px 44px",
           display: "flex",
           flexWrap: "wrap",
           gap: 12,
           justifyContent: "space-between",
-          borderTop: "1px solid rgba(255,255,255,0.07)",
+          fontSize: "0.95rem",
+          fontWeight: 700,
         }}
       >
-        <span style={{ fontFamily: MONO, fontSize: "0.74rem", color: "#626b7a" }}>
-          © 2026 {BRAND.name}
-        </span>
-        <Link
-          href="/"
-          className="ac-link"
-          style={{ fontFamily: MONO, fontSize: "0.74rem", color: "#9aa2b1", textDecoration: "none" }}
-        >
+        <span>© 2026 {person.name}</span>
+        <Link href="/" className="ac-text-link" style={{ color: PAINT.ink, textDecoration: "none" }}>
           ← Back to portfolio
         </Link>
       </footer>
@@ -149,73 +109,61 @@ export default function ProjectsHub() {
 
 function HubNav() {
   return (
-    <nav
-      style={{
-        position: "sticky",
-        top: 0,
-        zIndex: 50,
-        backdropFilter: "blur(14px)",
-        WebkitBackdropFilter: "blur(14px)",
-        background: "rgba(10,12,17,0.72)",
-        borderBottom: "1px solid rgba(255,255,255,0.07)",
-      }}
-    >
+    <nav style={{ position: "sticky", top: 0, zIndex: 50, background: PAINT.marigold }}>
       <div
         style={{
           maxWidth: 1200,
           margin: "0 auto",
-          padding: "15px 26px",
+          padding: "16px 26px",
           display: "flex",
+          flexWrap: "wrap",
           alignItems: "center",
-          gap: 18,
+          justifyContent: "space-between",
+          gap: "10px 18px",
         }}
       >
         <Link
           href="/"
-          style={{ display: "flex", alignItems: "center", gap: 12, textDecoration: "none", color: "#E9ECF1" }}
+          className="ac-text-link"
+          style={{
+            textDecoration: "none",
+            color: PAINT.ink,
+            fontWeight: 900,
+            letterSpacing: "-0.02em",
+            fontSize: "1.5rem",
+          }}
         >
-          <span
-            style={{
-              width: 36,
-              height: 36,
-              borderRadius: 10,
-              border: "1px solid rgba(255,255,255,0.14)",
-              display: "grid",
-              placeItems: "center",
-              fontFamily: MONO,
-              fontWeight: 700,
-              fontSize: "0.9rem",
-              color: LIME,
-              background: "rgba(190,242,100,0.07)",
-            }}
-          >
-            {BRAND.initials}
-          </span>
-          <span style={{ fontWeight: 600, letterSpacing: "-0.01em", fontSize: "1rem" }}>
-            {BRAND.name}
-          </span>
+          {person.name}
         </Link>
-        <div style={{ marginLeft: "auto", display: "flex", alignItems: "center", gap: 4 }}>
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            padding: 5,
+            borderRadius: 999,
+            background: PAINT.cream,
+            fontSize: "0.98rem",
+            fontWeight: 800,
+          }}
+        >
           <Link
             href="/"
-            className="no-underline text-[#c3c9d4] text-[0.92rem] px-[13px] py-2 rounded-lg transition-colors hover:text-white hover:bg-white/[0.06]"
+            className="ac-text-link"
+            style={{ textDecoration: "none", color: PAINT.ink, padding: "9px 18px", borderRadius: 999 }}
           >
             ← Portfolio
           </Link>
           <Link
             href="/#contact"
+            className="ac-primary"
             style={{
               textDecoration: "none",
-              color: "#0A0C11",
-              fontWeight: 600,
-              fontSize: "0.92rem",
-              padding: "9px 16px",
-              borderRadius: 9,
-              background: LIME,
-              marginLeft: 8,
+              color: PAINT.paper,
+              padding: "9px 20px",
+              borderRadius: 999,
+              background: ARMY_COLORS.B,
               transition: ".2s",
             }}
-            className="ac-primary"
           >
             Let&apos;s talk
           </Link>
@@ -234,65 +182,50 @@ function FlagshipCard() {
         textDecoration: "none",
         color: "inherit",
         display: "block",
-        position: "relative",
         overflow: "hidden",
-        background: "linear-gradient(180deg,#13161f,#101319)",
-        border: "1px solid rgba(255,255,255,0.1)",
-        borderRadius: 22,
+        background: PAINT.paper,
+        borderRadius: 36,
+        boxShadow: "0 6px 0 rgba(27,33,80,0.24), 0 34px 60px -34px rgba(27,33,80,0.55)",
       }}
     >
-      <div
-        className="animate-ac-scan"
-        style={{
-          position: "absolute",
-          left: "6%",
-          right: "6%",
-          height: 2,
-          background: `linear-gradient(90deg,transparent,${LIME},transparent)`,
-          opacity: 0.3,
-        }}
-      />
       <div style={{ display: "flex", flexWrap: "wrap" }}>
         {/* Narrative */}
-        <div style={{ flex: "1 1 420px", minWidth: "min(100%,340px)", padding: "clamp(26px,3.4vw,44px)" }}>
+        <div style={{ flex: "1 1 420px", minWidth: "min(100%,340px)", padding: "clamp(24px,3.6vw,48px)" }}>
           <div
-            style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", marginBottom: 16 }}
+            style={{ display: "flex", alignItems: "center", gap: "8px 12px", flexWrap: "wrap", marginBottom: 14 }}
           >
             <span
               style={{
-                fontFamily: MONO,
-                fontSize: "0.68rem",
-                letterSpacing: "0.12em",
-                textTransform: "uppercase",
-                color: "#0A0C11",
-                background: LIME,
-                padding: "4px 9px",
-                borderRadius: 6,
-                fontWeight: 700,
+                fontSize: "0.88rem",
+                fontWeight: 800,
+                color: PAINT.paper,
+                background: ARMY_COLORS.A,
+                padding: "5px 14px",
+                borderRadius: 999,
               }}
             >
               Project 01 — Flagship
             </span>
-            <span style={{ fontFamily: MONO, fontSize: "0.7rem", color: "#8b93a2" }}>
+            <span style={{ fontSize: "0.92rem", fontWeight: 700, color: PAINT.muted }}>
               2026 · Playable in browser
             </span>
           </div>
           <h2
             style={{
-              fontSize: "clamp(1.9rem,3.4vw,2.8rem)",
-              fontWeight: 700,
+              fontSize: "clamp(2.3rem,4.4vw,3.5rem)",
+              fontWeight: 900,
               letterSpacing: "-0.03em",
+              lineHeight: 1.05,
               margin: "0 0 12px",
-              color: "#F4F6FA",
             }}
           >
             Army Clash
           </h2>
           <p
             style={{
-              color: "#aab1bf",
-              lineHeight: 1.65,
-              fontSize: "1.02rem",
+              fontWeight: 600,
+              lineHeight: 1.6,
+              fontSize: "1.06rem",
               margin: "0 0 20px",
               maxWidth: "34em",
             }}
@@ -300,7 +233,7 @@ function FlagshipCard() {
             A real-time, agent-based battle simulation. Compose two armies from four unit
             types, press start, and watch a directed cinematic as hundreds of autonomous
             agents fight it out — the winner{" "}
-            <em style={{ color: "#F4F6FA", fontStyle: "normal" }}>emerges</em> from the
+            <em style={{ fontStyle: "normal", fontWeight: 900 }}>emerges</em> from the
             simulation, it isn&apos;t scripted.
           </p>
           <ul
@@ -314,23 +247,24 @@ function FlagshipCard() {
             }}
           >
             {BULLETS.map((b) => (
-              <li key={b} style={{ display: "flex", gap: 10, color: "#c3c9d4", fontSize: "0.94rem" }}>
-                <span style={{ color: LIME }}>▸</span>
+              <li key={b} style={{ display: "flex", gap: 10, fontSize: "0.98rem", fontWeight: 600, lineHeight: 1.45 }}>
+                <span aria-hidden style={{ color: ARMY_COLORS.B }}>
+                  ▸
+                </span>
                 {b}
               </li>
             ))}
           </ul>
-          <div style={{ display: "flex", flexWrap: "wrap", gap: 7, marginBottom: 26 }}>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 7, marginBottom: 28 }}>
             {TAGS.map((tag) => (
               <span
                 key={tag}
                 style={{
-                  fontFamily: MONO,
-                  fontSize: "0.73rem",
-                  padding: "5px 11px",
-                  border: "1px solid rgba(255,255,255,0.11)",
+                  fontSize: "0.86rem",
+                  fontWeight: 700,
+                  padding: "5px 13px",
                   borderRadius: 999,
-                  color: "#cdd3dd",
+                  background: PAINT.cream,
                 }}
               >
                 {tag}
@@ -342,12 +276,12 @@ function FlagshipCard() {
               display: "inline-flex",
               alignItems: "center",
               gap: 9,
-              background: LIME,
-              color: "#0A0C11",
-              fontWeight: 700,
-              fontSize: "1rem",
-              padding: "14px 26px",
-              borderRadius: 12,
+              background: PAINT.marigold,
+              fontWeight: 900,
+              fontSize: "1.12rem",
+              padding: "14px 28px",
+              borderRadius: 999,
+              boxShadow: "0 5px 0 #b76f00",
             }}
           >
             ▶ Launch Army Clash
@@ -359,92 +293,41 @@ function FlagshipCard() {
           style={{
             flex: "1 1 340px",
             minWidth: "min(100%,300px)",
-            position: "relative",
-            background: "radial-gradient(120% 120% at 50% 30%,#12161f,#0a0d13)",
-            borderLeft: "1px solid rgba(255,255,255,0.07)",
+            background: ARMY_COLORS.A,
+            color: PAINT.paper,
             display: "flex",
             flexDirection: "column",
             justifyContent: "center",
-            padding: "clamp(26px,3vw,40px)",
-            gap: 10,
+            padding: "clamp(24px,3vw,44px)",
+            gap: 14,
           }}
         >
-          <div
-            aria-hidden
-            style={{
-              position: "absolute",
-              inset: 0,
-              backgroundImage:
-                "linear-gradient(rgba(255,255,255,0.035) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,0.035) 1px,transparent 1px)",
-              backgroundSize: "36px 36px",
-              WebkitMaskImage: "radial-gradient(circle at 50% 50%,#000 30%,transparent 80%)",
-              maskImage: "radial-gradient(circle at 50% 50%,#000 30%,transparent 80%)",
-            }}
-          />
-          <div
-            style={{
-              position: "relative",
-              display: "flex",
-              alignItems: "center",
-              gap: 8,
-              fontFamily: MONO,
-              fontSize: "0.68rem",
-              letterSpacing: "0.14em",
-              color: "#8b93a2",
-            }}
-          >
+          <div style={{ display: "flex", alignItems: "center", gap: 9, fontSize: "0.95rem", fontWeight: 800 }}>
             <span
               className="animate-pf-pulse"
-              style={{
-                width: 7,
-                height: 7,
-                borderRadius: "50%",
-                background: LIME,
-                boxShadow: `0 0 10px ${LIME}`,
-              }}
+              style={{ width: 10, height: 10, borderRadius: "50%", background: PAINT.marigold }}
             />
             LIVE TELEMETRY
           </div>
-          <div
-            style={{
-              position: "relative",
-              display: "grid",
-              gridTemplateColumns: "1fr 1fr",
-              gap: 10,
-            }}
-          >
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
             {TILES.map((tile) => (
               <div
                 key={tile.caption[0]}
-                style={{
-                  border: "1px solid rgba(255,255,255,0.09)",
-                  borderRadius: 12,
-                  padding: 14,
-                  background: "rgba(255,255,255,0.02)",
-                }}
+                style={{ borderRadius: 22, padding: "14px 16px 16px", background: PAINT.paper, color: PAINT.ink }}
               >
                 <div
                   style={{
-                    fontSize: "1.5rem",
-                    fontWeight: 700,
+                    fontSize: "2.4rem",
+                    lineHeight: 1.1,
+                    fontWeight: 900,
                     color: tile.color,
-                    letterSpacing: "-0.02em",
+                    letterSpacing: "-0.03em",
                   }}
                 >
                   {tile.value}
-                  {tile.unit && (
-                    <span style={{ fontSize: "0.6em", color: "#8b93a2" }}>{tile.unit}</span>
-                  )}
+                  {tile.unit && <span style={{ fontSize: "0.5em" }}>{tile.unit}</span>}
                 </div>
-                <div
-                  style={{
-                    fontFamily: MONO,
-                    fontSize: "0.6rem",
-                    letterSpacing: "0.08em",
-                    color: "#8b93a2",
-                    marginTop: 3,
-                  }}
-                >
+                <div style={{ fontSize: "0.74rem", fontWeight: 700, lineHeight: 1.4, marginTop: 4, color: PAINT.muted }}>
                   {tile.caption[0]}
                   <br />
                   {tile.caption[1]}
@@ -452,17 +335,7 @@ function FlagshipCard() {
               </div>
             ))}
           </div>
-          <div
-            style={{
-              position: "relative",
-              fontFamily: MONO,
-              fontSize: "0.62rem",
-              letterSpacing: "0.06em",
-              color: "#626b7a",
-              lineHeight: 1.8,
-              marginTop: 6,
-            }}
-          >
+          <div style={{ fontSize: "0.9rem", fontWeight: 700, lineHeight: 1.6 }}>
             CAV ▸ SWORD &amp; ARCHER · SPEAR ▸ CAV
             <br />
             ARCHER ▸ all at range · melee ▸ ARCHER

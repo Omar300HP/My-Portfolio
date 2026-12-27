@@ -1,0 +1,226 @@
+import { useCallback, useRef } from "react";
+import { jobs } from "@/content/portfolio";
+import Loader from "../loading/Loader";
+import { useStage } from "../scan/useStage";
+import MarginEditor from "./MarginEditor";
+import s from "./dental.module.css";
+
+const COBALT = { dot: "#fff1d8", wire: "#ffeccb", body: "#2c53da", line: "#ff5238", shade: "#1433a0" };
+const TOOTH = { shape: "tooth", ...COBALT };
+
+const SCENES = {
+  opening: {
+    ...TOOTH, hero: true, rest: 0.55, rot: [0.36, -0.42, 0.04], sway: 0.1, n: [0.93, 0.16, 0.34], band: 0.2, loose: 0.2, fill: 0.98,
+  },
+  "3sixty": {
+    ...TOOTH, rot: [0.24, -0.35, 0], sway: 0.16, turn: 0.5, n: [0.05, -1, 0.05], loose: 0.12, box: [2.75, 2.6], centre: [0, -0.16, 0],
+    scan: (run) => [0.04 + run * 1.1, -0.1], still: [0.7, -0.1],
+    extras: [{ shape: "viewer", rot: [0.04, -0.16, 0], at: [0.02, 0, -0.95], scale: 1 }],
+  },
+  atomica: {
+    ...TOOTH, rot: [0.42, -0.42, 0], sway: 0.1, turn: 0.35, n: [-0.3, 1, 0.1], box: [4.55, 2.9], centre: [-0.3, -0.28, -0.1],
+    scan: () => [1.4, 1.2], still: [2, 2], marginDraw: true, extras: [{ shape: "jaw", rigid: true }],
+  },
+  editor: {
+    ...TOOTH, rot: [0.2, -0.35, 0], n: [-0.3, 1, 0.1], scan: () => [1.4, 1.2], still: [2, 2], margin: true, fill: 0.93,
+  },
+};
+
+const list = (items) => (items.length < 2 ? items.join("") : `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}`);
+
+// The metrics already say these numbers in large type, so the points keep only what was done.
+function pointsWithout(points, metrics) {
+  const said = metrics.map((m) => m.value.replace("K", ",000").replace(/ .*/, ""));
+  return points.map((p) => (said.some((n) => p.includes(n)) ? `${p.split(/[,:] /)[0]}.` : p));
+}
+
+function Job({ job }) {
+  const metrics = job.metrics || [];
+  const links = job.links || [];
+  return (
+    <div className={s.copy} data-text>
+      <h3 className={s.company} id={`dental-${job.id}`}>
+        {job.company}
+      </h3>
+      <p className={s.when}>
+        {job.title}, {job.period}
+        {job.formerly && <span>Formerly {job.formerly}</span>}
+      </p>
+      <p className={s.summary}>{job.summary}</p>
+      {metrics.length > 0 && (
+        <dl className={s.metrics}>
+          {metrics.map((m) => (
+            <div key={m.value}>
+              <dt>{m.label}</dt>
+              <dd>{m.value}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
+      <ul className={s.points}>
+        {pointsWithout(job.points, metrics).map((point) => (
+          <li key={point}>{point}</li>
+        ))}
+      </ul>
+      {job.stack.length > 0 && <p className={s.stack}>Built with {list(job.stack)}.</p>}
+      {links.length > 0 && (
+        <p className={s.links}>
+          {links.map((l) => (
+            <a key={l.href} href={l.href} target="_blank" rel="noreferrer">
+              {l.label}
+              <span className={s.said}> (opens in a new tab)</span>
+            </a>
+          ))}
+        </p>
+      )}
+    </div>
+  );
+}
+
+export default function DentalChapter() {
+  const root = useRef(null);
+  const holder = useRef(null);
+  const slider = useRef(null);
+  const slide = useRef(null);
+  const track = useRef(null);
+  const span = useRef([0, 1]);
+  const setApi = useRef(null);
+  const margin = useRef(null);
+
+  const connect = useCallback((receive) => {
+    setApi.current = receive;
+    if (receive && margin.current) receive(margin.current);
+  }, []);
+
+  const { stage, gl, waiting } = useStage({
+    root,
+    holder,
+    configs: SCENES,
+    options: {
+      hero(value, leaving) {
+        // The tooth travels on without its slider.
+        if (slide.current) slide.current.dataset.away = String(leaving);
+        const v = String(Math.round(value * 1000) / 10);
+        if (slider.current && slider.current.value !== v && document.activeElement !== slider.current) slider.current.value = v;
+        slider.current?.style.setProperty("--done", slider.current.value / 100);
+      },
+      onTrack(from, to) {
+        // On a phone the tooth fills the width, so the track stops at the edges of its column. The answer
+        // tells the stage where the handle really goes, so the cut can stay above it.
+        const left = Math.max(from, 0), right = Math.min(to, track.current?.clientWidth ?? to);
+        span.current = [left, right];
+        track.current?.style.setProperty("--from", `${left}px`);
+        track.current?.style.setProperty("--span", `${right - left}px`);
+        return [left, right];
+      },
+      onMargin(api) {
+        margin.current = api;
+        setApi.current?.(api);
+      },
+    },
+  });
+
+  const drag = (event) => {
+    if (event.type === "pointerdown") event.currentTarget.setPointerCapture(event.pointerId);
+    else if (!event.currentTarget.hasPointerCapture(event.pointerId)) return;
+    const [left, right] = span.current;
+    const x = event.clientX - event.currentTarget.getBoundingClientRect().left;
+    const v = Math.min(1, Math.max(0, (x - left) / (right - left)));
+    slider.current.value = String(v * 100);
+    stage.current?.setScan(v);
+  };
+
+  // The handle moves in tenths of a percent so it can follow the tooth, which is far too fine for the arrow keys
+  const press = (event) => {
+    const by = { ArrowLeft: -5, ArrowDown: -5, ArrowRight: 5, ArrowUp: 5 }[event.key];
+    if (!by) return;
+    event.preventDefault();
+    const v = Math.min(100, Math.max(0, Math.round((Number(event.currentTarget.value) + by) / 5) * 5));
+    event.currentTarget.value = String(v);
+    stage.current?.setScan(v / 100);
+  };
+
+  const first = jobs.find((j) => j.id === "3sixty");
+  const second = jobs.find((j) => j.id === "atomica");
+
+  return (
+    <section ref={root} id="dental" className={s.root} data-gl={gl ? "on" : "off"} data-chapter aria-labelledby="h-dental">
+      <div ref={holder} className={s.stage} data-stage aria-hidden="true" />
+      <noscript>
+        <style>{"#dental [data-script] { visibility: hidden }"}</style>
+      </noscript>
+
+      <div className={`${s.scene} ${s.opening}`} data-scene="opening">
+        <div className={s.frame}>
+          <div className={s.copy} data-text>
+            <h2 id="h-dental">More than five years building 3D and AI software for dentistry.</h2>
+            <p className={s.lead}>
+              At <a href="#dental-3sixty">3sixty</a> and <a href="#dental-atomica">Atomica AI</a> I built the case portal, the 3D viewers and
+              the margin line editor. You can try a small one below.
+            </p>
+          </div>
+          <div ref={track} className={`${s.slot} ${s.scan}`}>
+            <div className={s.grab} data-slot onPointerDown={drag} onPointerMove={drag}>
+              <Loader on={waiting("opening")} />
+            </div>
+            <div ref={slide} className={s.slide} data-script>
+              <input
+                ref={slider}
+                type="range"
+                min="0"
+                max="100"
+                step="0.1"
+                defaultValue="0"
+                aria-label="Move the scan through the tooth, from raw points to finished ceramic"
+                onChange={(e) => stage.current?.setScan(Number(e.target.value) / 100)}
+                onKeyDown={press}
+              />
+              <p aria-hidden="true">
+                <span>Raw scan</span>
+                <span>Mesh</span>
+                <span>Finished ceramic</span>
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div className={s.scene} data-scene="3sixty">
+        <div className={s.frame}>
+          <Job job={first} />
+          <div className={s.slot} data-slot>
+            <Loader on={waiting("3sixty")} />
+          </div>
+        </div>
+      </div>
+
+      <div className={s.scene} data-scene="atomica">
+        <div className={s.frame}>
+          <Job job={second} />
+          <div className={s.slot} data-slot>
+            <Loader on={waiting("atomica")} />
+          </div>
+        </div>
+      </div>
+
+      <div className={`${s.scene} ${s.proof}`} data-scene="editor">
+        <div className={s.frame}>
+          <div className={s.copy} data-text>
+            <h3 className={s.company}>Try the margin line</h3>
+            <p className={s.summary}>
+              At Atomica AI I built the margin line editor dentists use on 3D jaw models. This is a small version I made for this page.
+            </p>
+            <ul className={`${s.points} ${s.how}`}>
+              <li>Drag a point and it stays on the tooth.</li>
+              <li>Press the line to add a point.</li>
+              <li>Drag anywhere else to turn the tooth.</li>
+              <li className={s.keys}>On the keyboard, move a point with the arrow keys and remove it with Delete.</li>
+            </ul>
+            <p className={s.none}>The editor needs WebGL, which this browser has turned off.</p>
+          </div>
+          <MarginEditor connect={connect} slotClass={s.slot} waiting={waiting("editor")} />
+        </div>
+      </div>
+    </section>
+  );
+}

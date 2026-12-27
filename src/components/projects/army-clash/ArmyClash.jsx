@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createSimulation, nextRoundArmies } from "@/lib/army-clash";
-import { usePrefersReducedMotion } from "@/components/portfolio/hooks";
+import Loader, { NoLoaders } from "@/components/home/loading/Loader";
+import { usePrefersReducedMotion } from "./hooks";
 import {
   BALANCED,
   EMPTY,
+  PAINT,
   UNIT_CAP,
   cfgToUnits,
   formatClock,
@@ -12,6 +14,7 @@ import {
   unitsToCfg,
   vetCore,
 } from "./ui-data";
+import { rounded } from "./font";
 import BattleCanvas from "./BattleCanvas";
 import TopBar from "./TopBar";
 import SetupOverlay from "./SetupOverlay";
@@ -34,6 +37,8 @@ export default function ArmyClash() {
   const [toast, setToast] = useState("");
   const [isManual, setIsManual] = useState(false);
   const [result, setResult] = useState(null);
+  // The battlefield: "loading" until its first frame is drawn, then "ready", or "failed"
+  const [field, setField] = useState("loading");
 
   // Mutable per-frame state, owned here, driven inside the canvas frame loop.
   const game = useRef({
@@ -269,19 +274,78 @@ export default function ArmyClash() {
 
   return (
     <div
+      className={rounded.className}
       style={{
         position: "fixed",
         inset: 0,
-        background: "#0A0C11",
-        color: "#E9ECF1",
-        fontFamily: "'Space Grotesk', system-ui, sans-serif",
+        background: PAINT.marigold,
+        color: PAINT.ink,
         overflow: "hidden",
         WebkitFontSmoothing: "antialiased",
       }}
     >
       <div ref={hostRef} style={{ position: "absolute", inset: 0, cursor: "grab", touchAction: "none" }}>
-        <BattleCanvas game={game} bridge={bridge} />
+        <BattleCanvas game={game} bridge={bridge} onStatus={setField} />
       </div>
+
+      {/* Over the battlefield, under the bar and the panels */}
+      <div
+        className="ac-field-note"
+        style={{ "--load-ground": PAINT.marigold, "--load-ink": PAINT.ink }}
+      >
+        <Loader on={field === "loading"} label="Loading the battlefield" />
+        {field === "failed" && (
+          <p role="status">This battle needs WebGL, which this browser has turned off.</p>
+        )}
+      </div>
+      <NoLoaders />
+      {/* The free space is the upper middle; a small screen only has the strip under the bar */}
+      <style jsx>{`
+        .ac-field-note {
+          position: absolute;
+          left: 0;
+          right: 0;
+          top: 80px;
+          height: 34vh;
+          display: grid;
+          place-items: center;
+          pointer-events: none;
+        }
+        p {
+          margin: 0 12px;
+          padding: 8px 18px;
+          border-radius: 18px;
+          background: var(--load-ground);
+          color: var(--load-ink);
+          font-size: 1rem;
+          font-weight: 800;
+          line-height: 1.25;
+          text-align: center;
+        }
+        @media (max-width: 700px), (max-height: 560px) {
+          .ac-field-note {
+            top: 56px;
+            height: 40px;
+          }
+          p {
+            padding: 3px 12px;
+            font-size: 0.8rem;
+          }
+          .ac-field-note :global([data-on] > div) {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 4px 14px 4px 10px;
+          }
+          .ac-field-note :global([data-on] > div > div) {
+            --w: 12px;
+            --h: 14px;
+          }
+          .ac-field-note :global([data-on] p) {
+            font-size: 14px;
+          }
+        }
+      `}</style>
 
       <TopBar seed={seed} roundNum={roundNum} bridge={bridge} />
 
@@ -292,6 +356,7 @@ export default function ArmyClash() {
           roundNum={roundNum}
           vetSide={vetSide}
           toast={toast}
+          disabled={field === "failed"}
           onAdjust={adjust}
           onPreset={applyPreset}
           onStart={startBattle}

@@ -13,7 +13,7 @@ body {
   color: #e9ecf1;
   overflow-x: hidden;
   -webkit-font-smoothing: antialiased;
-  font-family: "Space Grotesk", system-ui, -apple-system, sans-serif;
+  font-family: system-ui, sans-serif;
 }
 
 ::selection {
@@ -39,167 +39,109 @@ body {
   }
 }
 
-@layer components {
-  /* Reusable design primitives, all accent-aware via the --accent CSS var. */
-  .pf-mono {
-    font-family: "JetBrains Mono", ui-monospace, monospace;
-  }
-
-  /* Gradient surface used by work / about / contact cards. */
-  .pf-card {
-    background: linear-gradient(180deg, #13161f, #101319);
-    border: 1px solid rgba(255, 255, 255, 0.09);
-  }
-
-  /* Accent hover for the tilting work cards. */
-  .pf-hover-card {
-    transition: transform 0.35s ease, border-color 0.2s, box-shadow 0.2s;
-  }
-  .pf-hover-card:hover {
-    border-color: color-mix(in srgb, var(--accent) 40%, transparent);
-    box-shadow: 0 24px 60px -30px color-mix(in srgb, var(--accent) 50%, transparent);
-  }
-
-  /* Accent hover for the skill-group cards. */
-  .pf-hover-skill {
-    transition: border-color 0.25s;
-  }
-  .pf-hover-skill:hover {
-    border-color: color-mix(in srgb, var(--accent) 35%, transparent);
-  }
-
-  /* Emphasised fragments inside rich bullet copy. */
-  .pf-rich strong {
-    color: #f4f6fa;
-    font-weight: 700;
-  }
-
-  /* Small monospace tech-tag pill. */
-  .pf-chip {
-    font-family: "JetBrains Mono", ui-monospace, monospace;
-    border: 1px solid rgba(255, 255, 255, 0.11);
-    color: #cdd3dd;
-    background: rgba(255, 255, 255, 0.02);
-  }
-
-  /* Solid accent button. */
-  .pf-btn-accent {
-    background: var(--accent);
-    color: #0a0c11;
-    transition: 0.2s;
-  }
-  .pf-btn-accent:hover {
-    filter: brightness(1.08);
-  }
-
-  /* Outline / ghost button. */
-  .pf-btn-ghost {
-    border: 1px solid rgba(255, 255, 255, 0.16);
-    background: rgba(255, 255, 255, 0.02);
-    color: #e6eaf0;
-    transition: 0.2s;
-  }
-  .pf-btn-ghost:hover {
-    border-color: var(--accent);
-    color: #fff;
-  }
-}
-
-/* ---- Army Clash / Projects (from the Claude Design handoff) ------------ */
+/* ---- Army Clash / Projects --------------------------------------------- */
 /* Hover states for inline-styled elements; !important wins over the inline
-   base values, mirroring the prototype's style-hover attributes. */
-
-@keyframes ac-scan {
-  0% {
-    top: 6%;
-  }
-  50% {
-    top: 92%;
-  }
-  100% {
-    top: 6%;
-  }
-}
-.animate-ac-scan {
-  animation: ac-scan 4s ease-in-out infinite;
-}
+   base values. Colours are the site's cream, ink, marigold and cobalt. */
 
 .ac-link:hover {
-  color: #fff !important;
-  border-color: #bef264 !important;
+  color: #fff8ea !important;
+  background: #1b2150 !important;
 }
 .ac-start:hover {
-  filter: brightness(1.08);
+  filter: brightness(1.05);
   transform: translateY(-2px);
 }
-.ac-step:hover {
-  border-color: var(--army-color) !important;
-  color: #fff !important;
+.ac-start:active {
+  transform: translateY(3px);
 }
+.ac-step:hover,
 .ac-preset:hover {
-  border-color: var(--army-color) !important;
-  color: var(--army-color) !important;
+  background: var(--army-color) !important;
+  color: #fff8ea !important;
 }
 .ac-resume:hover {
-  background: rgba(190, 242, 100, 0.2) !important;
+  background: #1f45c9 !important;
 }
 .ac-primary:hover {
-  filter: brightness(1.08);
+  filter: brightness(1.05);
 }
 .ac-ghost:hover {
-  border-color: #fff !important;
-  color: #fff !important;
+  background: #1b2150 !important;
+  color: #fff8ea !important;
+}
+.ac-text-link:hover {
+  text-decoration: underline !important;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 4px;
 }
 .ac-card {
   transition: 0.25s;
 }
 .ac-card:hover {
-  border-color: rgba(190, 242, 100, 0.45) !important;
-  box-shadow: 0 30px 80px -40px rgba(190, 242, 100, 0.5);
-  transform: translateY(-3px);
+  box-shadow: 0 9px 0 rgba(27, 33, 80, 0.24), 0 44px 70px -34px rgba(27, 33, 80, 0.6) !important;
+  transform: translateY(-4px);
+}
+.ac-link:focus-visible,
+.ac-start:focus-visible,
+.ac-step:focus-visible,
+.ac-preset:focus-visible,
+.ac-resume:focus-visible,
+.ac-primary:focus-visible,
+.ac-ghost:focus-visible,
+.ac-text-link:focus-visible,
+.ac-card:focus-visible {
+  outline: 3px solid #1b2150;
+  outline-offset: 3px;
+}
+
+/* Narrow screens: the bar keeps one link, the title and the frame rate, and
+   the two morale plates sit side by side with the phase below them. */
+@media (max-width: 700px) {
+  .ac-wide {
+    display: none !important;
+  }
+  .ac-title {
+    left: 56% !important;
+    padding: 17px 14px 11px !important;
+  }
+  .ac-title > div {
+    font-size: 1.05rem !important;
+  }
+  .ac-link {
+    padding: 9px 13px !important;
+  }
+  .ac-hud {
+    gap: 10px !important;
+    left: 12px !important;
+    right: 12px !important;
+  }
+  .ac-morale {
+    flex: 1 1 38% !important;
+    padding: 8px 12px 11px !important;
+    white-space: nowrap;
+  }
+  .ac-morale > div:first-child {
+    font-size: 0.8rem !important;
+    align-items: baseline;
+  }
+  .ac-morale-label {
+    font-size: 0.7rem;
+  }
+  .ac-phase {
+    order: 3;
+    flex: 1 0 100% !important;
+    flex-direction: row !important;
+    justify-content: center;
+  }
+  .ac-launch {
+    flex: 1 0 100% !important;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .animate-ac-scan {
-    animation: none;
-  }
   .ac-start:hover,
+  .ac-start:active,
   .ac-card:hover {
     transform: none;
-  }
-}
-
-/* ---- Mobile nav menu (from the Claude Design handoff) ------------------ */
-/* Hover states for inline-styled elements; !important wins over the inline
-   base values, mirroring the prototype's style-hover attributes. */
-
-.pf-burger:hover {
-  border-color: var(--accent) !important;
-}
-.pf-menu-close:hover {
-  border-color: var(--accent) !important;
-  color: var(--accent) !important;
-}
-.pf-menu-link:hover {
-  color: var(--accent) !important;
-}
-
-@keyframes pf-menu-in {
-  from {
-    opacity: 0;
-    transform: translateY(-6px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-.pf-menu {
-  animation: pf-menu-in 0.22s ease;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .pf-menu {
-    animation: none;
   }
 }
