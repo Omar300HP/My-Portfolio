@@ -88,6 +88,11 @@
   --ground: #146b45;
   --key: #ffd98a;
 }
+.scene[data-scene="toybox-smash"] {
+  --ground: #ffb3cf;
+  --on: var(--ink, #1b2150);
+  --key: #8f0f4b;
+}
 
 .frame {
   position: sticky;

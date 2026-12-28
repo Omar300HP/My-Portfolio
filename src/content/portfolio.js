@@ -182,6 +182,18 @@ export const projects = [
     href: "https://cq.moia.gov.sa/",
     cta: "Visit cq.moia.gov.sa",
   },
+  {
+    id: "toybox-smash",
+    name: "ToyBox Smash",
+    kind: "Made for my daughter",
+    tags: ["3d"],
+    line: "A Windows game for toddlers: every key they hit pops out a 3D toy, and the keyboard stays locked so they can't leave the game.",
+    detail:
+      "Written in Rust with its own wgpu renderer. A low-level keyboard hook blocks shortcuts such as Alt+Tab until a parent types the password, and quality steps down by itself on slow PCs.",
+    stack: ["Rust", "wgpu", "WGSL", "Win32"],
+    href: "https://github.com/Omar300HP/Toybox",
+    cta: "Get it on GitHub",
+  },
 ];
 
 export const education = {
@@ -193,7 +205,7 @@ export const education = {
 export const skills = [
   { title: "Front end", items: ["React", "Next.js", "TypeScript", "Redux Toolkit", "Tailwind", "Styled Components", "Figma"] },
   { title: "3D", items: ["Three.js", "React Three Fiber", "WebGL", "GLSL"] },
-  { title: "Back end", items: ["Node.js", "Express", "tsoa", "Fastify", "Python", "Django", "PostgreSQL", "MongoDB"] },
+  { title: "Back end", items: ["Node.js", "Express", "tsoa", "Fastify", "Rust", "Python", "Django", "PostgreSQL", "MongoDB"] },
   { title: "Cloud", items: ["AWS Amplify", "Cognito", "Route 53", "Docker", "Firebase"] },
   { title: "Mobile", items: ["Flutter", "React Native"] },
   { title: "Testing", items: ["Jest", "Vitest", "React Testing Library", "Cypress"] },

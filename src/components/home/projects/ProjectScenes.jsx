@@ -42,6 +42,10 @@ export const SCENES = {
     shape: "book", ...ON_DARK, body: "#1c7a50", shade: "#0a4229", rot: [0.46, -0.5, 0], sway: 0.08, turn: 0.4,
     n: [-0.8, 0.35, 0.45], band: 0.22, loose: 0.1, fill: 0.86, floor: { y: -0.72, r: 1.05 },
   },
+  "toybox-smash": {
+    shape: "toybox", ...ON_LIGHT, body: "#f58fb6", shade: "#c2487a", rot: [0.46, -0.3, 0], sway: 0.08, turn: 0.35,
+    n: [0.15, 1, 0.1], band: 0.22, loose: 0.1, floor: { y: -0.2, r: 1.35, flat: 0.6 },
+  },
 };
 
 const SHOWN = projects.filter((p) => SCENES[p.id]);

@@ -29,6 +29,7 @@ const SHOTS = {
   "case-cloud": { cfg: PROJECTS["case-cloud"], at: play() },
   wodooh: { cfg: PROJECTS.wodooh, at: play() },
   "quran-competition": { cfg: PROJECTS["quran-competition"], at: play() },
+  "toybox-smash": { cfg: PROJECTS["toybox-smash"], at: play() },
 };
 
 const STILL = { t: 0, soft: 1, warm: 1, run: 0.5, scan: 0 };

@@ -652,6 +652,125 @@ function pageWire(side, open, depth) {
   return new Float32Array(out);
 }
 
+// A flat outline puffed up like a cushion: edge(angle) is its rim, depth how fat the middle is.
+function pillow(edge, depth, around = 60, across = 10) {
+  const pos = [], idx = [];
+  for (let j = 0; j <= across; j++) {
+    const a = (j / across - 0.5) * Math.PI;
+    const k = Math.max(0, Math.cos(a)) ** 0.6;
+    for (let i = 0; i < around; i++) {
+      const t = (i / around) * Math.PI * 2;
+      const r = edge(t) * k;
+      pos.push(Math.cos(t) * r, Math.sin(t) * r, Math.sin(a) * depth);
+      if (j === across) continue;
+      const o = j * around + i, p = j * around + ((i + 1) % around);
+      idx.push(o, p, o + around, p, p + around, o + around);
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  return g;
+}
+
+function heartEdge(t) {
+  // Where a ray from the middle leaves the curve (x² + y² - 1)³ = x² y³.
+  let lo = 0, hi = 2;
+  for (let i = 0; i < 18; i++) {
+    const r = (lo + hi) / 2, x = r * Math.cos(t), y = r * Math.sin(t);
+    if ((x * x + y * y - 1) ** 3 - x * x * y ** 3 > 0) hi = r;
+    else lo = r;
+  }
+  return lo;
+}
+
+function toybox() {
+  // A toy keyboard being smashed, with a duckling, a rocket and a heart popping out of the keys.
+  const parts = [];
+  const add = (geo, color, weight = 1, fin = F.gloss) => parts.push({ geo, color, fin, weight });
+  const ball = (r, sx = 1, sy = 1, sz = 1, seg = 20) => new THREE.SphereGeometry(r, seg, Math.round(seg * 0.7)).scale(sx, sy, sz);
+  const yellow = paint("#ffd21f"), orange = paint("#f4700f"), pink = paint("#ff5c93"), violet = paint("#8457d9");
+
+  // Keyboard
+  add(at(rbox(2.5, 0.24, 1.18, 0.11, 0.34), 0, 0, 0), C.cobalt, 0.8, F.paint);
+  const key = (x, z, wide, color, down) => {
+    const g = rbox(wide, 0.17, 0.245, 0.06, 0.3);
+    // Narrower at the top, as a keycap is.
+    const p = g.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+      const k = (p.getY(i) + 0.085) / 0.17;
+      p.setX(i, p.getX(i) * (1 - (0.045 / wide) * k));
+      p.setZ(i, p.getZ(i) * (1 - 0.17 * k));
+    }
+    add(at(g, x, down ? 0.11 : 0.19, z), color, 1.25);
+  };
+  const { cream: w, marigold: m, tomato: t, leaf: l, wall: b } = C;
+  [w, m, w, t, w, l, w, m].forEach((c, i) => key(-0.9975 + i * 0.285, -0.3, 0.245, c, i === 6));
+  [t, w, l, w, m, w, b].forEach((c, i) => key(-1.02 + i * 0.285, -0.005, 0.245, c, i === 1));
+  key(0.99, -0.005, 0.27, pink);
+  [[-0.9975, 0.245, m], [-0.7125, 0.245, w], [-0.05, 1.01, w], [0.6125, 0.245, t], [0.8975, 0.245, w]].forEach(([x, wide, c]) => key(x, 0.29, wide, c, wide > 0.5));
+
+  // Duckling, facing front and a little to its right
+  const duck = (geo, color, weight = 1.3) => add(at(at(geo, 0, 0, 0, 0, -0.42, 0), -0.06, 0.74, 0, -0.22, 0, 0, 1.12), color, weight);
+  duck(ball(0.4, 1.02, 0.82, 1.1, 30), yellow);
+  duck(at(lathe([[0.17, 0], [0.11, 0.13], [0.04, 0.23], [0.0001, 0.25]], 18), 0, 0.08, -0.3, -0.95), yellow);
+  duck(at(ball(0.32, 1, 0.98, 0.98, 30), 0, 0.5, 0.15), yellow);
+  duck(at(ball(0.06, 0.75, 1.25, 0.75, 10), 0.01, 0.82, 0.15, 0, 0, -0.5), yellow, 2);
+  duck(at(ball(0.045, 0.75, 1.2, 0.75, 8), -0.05, 0.815, 0.14, 0, 0, 0.6), yellow, 2);
+  duck(at(ball(0.155, 1.15, 0.42, 1.05), 0, 0.46, 0.48, -0.08), orange, 2.2);
+  duck(at(ball(0.12, 1.08, 0.36, 1), 0, 0.39, 0.45, 0.16), orange, 2);
+  for (const s of [-1, 1]) {
+    duck(at(ball(0.062, 1, 1.15, 0.8, 14), s * 0.13, 0.57, 0.43), C.ink, 4);
+    duck(at(ball(0.022, 1, 1, 0.7, 8), s * 0.115, 0.598, 0.481), C.paper, 3);
+    duck(at(ball(0.062, 1, 0.66, 0.4, 12), s * 0.22, 0.455, 0.39, 0, s * 0.6, 0), pink, 2);
+    duck(at(ball(0.23, 0.36, 0.62, 1, 18), s * 0.39, 0.01, -0.03, -0.3, s * -0.12, 0), m, 1.4);
+  }
+
+  // Rocket, leaning out to the right
+  const rocket = (geo, color, weight = 1.4) => add(at(geo, 0.9, 0.97, -0.12, -0.2, 0, -0.52, 1.05), color, weight);
+  rocket(lathe([[0.0001, -0.33], [0.13, -0.33], [0.18, -0.26], [0.21, -0.07], [0.2, 0.13], [0.16, 0.27]], 26), w);
+  rocket(lathe([[0.172, 0.25], [0.166, 0.28], [0.13, 0.39], [0.075, 0.48], [0.0001, 0.53]], 26), t);
+  rocket(at(new THREE.TorusGeometry(0.092, 0.027, 8, 24), 0, 0.05, 0.2), m, 2);
+  rocket(at(ball(0.085, 1, 1, 0.4, 16), 0, 0.05, 0.2), b, 2);
+  const fin = new THREE.Shape();
+  fin.moveTo(0.13, 0.02).quadraticCurveTo(0.38, -0.1, 0.36, -0.42).quadraticCurveTo(0.27, -0.3, 0.13, -0.3).lineTo(0.13, 0.02);
+  for (const turn of [0, Math.PI, Math.PI / 2]) rocket(at(extrude(fin, 0.07, 0.025, 8), 0, 0, 0, 0, turn, 0), t, 1.6);
+  rocket(lathe([[0.0001, -0.4], [0.11, -0.4], [0.09, -0.33], [0.0001, -0.33]], 18), C.ink);
+  rocket(lathe([[0.0001, -0.69], [0.045, -0.6], [0.09, -0.48], [0.075, -0.41], [0.0001, -0.39]], 16), orange, 2);
+  rocket(at(ball(0.05, 1, 1.7, 1, 10), 0, -0.47, 0.055), yellow, 2);
+
+  // A fat heart on the left, and a star above it all
+  add(at(pillow(heartEdge, 0.42, 56, 10), -0.93, 0.84, -0.08, -0.25, 0.25, 0.3, 0.27), pink, 1.5);
+  const tip = (a) => {
+    const step = Math.PI / 5;
+    const u = Math.abs(((((a - Math.PI / 2) % (2 * step)) + 2 * step) % (2 * step)) - step) / step;
+    // A straight side from an outer point (u = 1) to an inner one (u = 0).
+    const o = 1, n = 0.55, v = (1 - u) * step;
+    return (o * n * Math.sin(step)) / (o * Math.sin(v) + n * Math.sin(step - v));
+  };
+  add(at(pillow(tip, 0.34, 60, 8), 0.4, 1.56, -0.2, -0.2, 0.2, -0.22, 0.2), m, 2);
+
+  // Pop lines off the keys, and confetti
+  const dash = (x, y, z, lean, color) => add(at(new THREE.CapsuleGeometry(0.028, 0.15, 3, 8), x, y, z, 0, 0, lean), color, 2);
+  dash(-0.66, 0.54, 0.14, 1.1, w);
+  dash(-0.6, 0.74, 0.1, 0.7, w);
+  dash(0.5, 1.06, 0.14, -1.15, w);
+  dash(0.44, 1.24, 0.1, -0.75, w);
+  [
+    [-1.27, 0.55, 0.15, b], [-1.22, 1.3, -0.2, m], [-0.95, 1.4, 0.1, l], [-1.18, 0.82, 0.2, violet], [-0.6, 1.62, -0.1, b],
+    [-0.32, 1.78, 0.2, t], [0.08, 1.76, -0.25, m], [0.66, 1.36, 0.1, violet], [1.3, 0.62, 0.1, l], [1.27, 1.4, -0.1, pink],
+    [0.72, 1.74, 0, b], [-0.66, 1.34, 0.25, t], [1.36, 1.02, 0, m], [1.05, 1.72, 0, w], [-1.02, 1.7, -0.15, w],
+  ].forEach(([x, y, z, color], i) => {
+    const g = i % 3 ? new THREE.BoxGeometry(0.1, 0.065, 0.02) : ball(0.042, 1, 1, 1, 10);
+    add(at(g, x, y, z, i * 1.1, i * 0.7, i * 0.9), color, 3);
+  });
+
+  const s = assemble(parts);
+  s.ao = occlude(s, 600).map((v) => 0.3 + 0.7 * v);
+  return { m: s };
+}
+
 // The gum around the molar and its neighbours. The molar itself is not part of it: it stands at the origin.
 function jaw(small) {
   const R = 3.1;
@@ -854,6 +973,7 @@ export function builders({ count, small }) {
     servers: () => finish("servers", servers(small), count),
     network: () => finish("network", network(count), count),
     book: () => finish("book", book(), count),
+    toybox: () => finish("toybox", toybox(), count),
   };
 }
 

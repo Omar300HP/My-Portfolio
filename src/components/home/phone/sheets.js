@@ -16,6 +16,7 @@ export const SHEETS = {
   "case-cloud": run,
   wodooh: run,
   "quran-competition": run,
+  "toybox-smash": run,
   machine: { count: 16, cols: 4, cell: 480 },
   "layer-interface": still,
   "layer-3d": still,
